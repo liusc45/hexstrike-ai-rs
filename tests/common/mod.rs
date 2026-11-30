@@ -155,3 +155,146 @@ async fn serve(app: Arc<App>, request: Request<Body>) -> (StatusCode, Value) {
         serde_json::from_slice(&bytes).unwrap_or(Value::Null),
     )
 }
+
+#[derive(serde::Deserialize)]
+#[allow(dead_code)]
+pub struct Fixture {
+    pub name: String,
+    pub method: String,
+    pub route: String,
+    #[serde(default)]
+    pub query: String,
+    pub body: Option<Value>,
+    pub status: u16,
+    pub response: Value,
+    #[serde(default)]
+    pub ignore: Vec<String>,
+}
+
+#[allow(dead_code)]
+pub fn fixtures(family: &str) -> Vec<Fixture> {
+    let path = format!(
+        "{}/tests/fixtures/{family}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"));
+    serde_json::from_str(&text).unwrap_or_else(|error| panic!("{path}: {error}"))
+}
+
+#[allow(dead_code)]
+pub async fn outcome(result: Result<(u16, Value), hexstrike::error::ApiError>) -> (u16, Value) {
+    match result {
+        Ok(ok) => ok,
+        Err(error) => (error.status.as_u16(), error.body),
+    }
+}
+
+#[allow(dead_code)]
+pub fn strip(value: &Value, ignore: &[String]) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .filter(|(key, _)| {
+                    key.as_str() != "execution_time"
+                        && key.as_str() != "timestamp"
+                        && !ignore.contains(key)
+                })
+                .map(|(key, item)| (key.clone(), strip(item, ignore)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(|item| strip(item, ignore)).collect()),
+        other => other.clone(),
+    }
+}
+
+#[allow(dead_code)]
+pub fn json_eq(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::Number(a), Value::Number(b)) => match (a.as_f64(), b.as_f64()) {
+            (Some(x), Some(y)) => (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0),
+            _ => a == b,
+        },
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .all(|(key, item)| b.get(key).is_some_and(|other| json_eq(item, other)))
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| json_eq(x, y))
+        }
+        _ => left == right,
+    }
+}
+
+#[allow(dead_code)]
+pub fn first_diff(left: &Value, right: &Value, path: &str) -> String {
+    match (left, right) {
+        (Value::Object(a), Value::Object(b)) => {
+            if let Some(key) = a.keys().find(|key| !b.contains_key(*key)) {
+                return format!("{path}.{key}: rust has it, python does not");
+            }
+            if let Some(key) = b.keys().find(|key| !a.contains_key(*key)) {
+                return format!("{path}.{key}: python has it, rust does not");
+            }
+            for (key, item) in a {
+                if !json_eq(item, &b[key]) {
+                    return first_diff(item, &b[key], &format!("{path}.{key}"));
+                }
+            }
+            format!("{path}: equal")
+        }
+        (Value::Array(a), Value::Array(b)) if a.len() != b.len() => {
+            format!(
+                "{path}: rust has {a_len} items, python has {b_len}",
+                a_len = a.len(),
+                b_len = b.len()
+            )
+        }
+        (Value::Array(a), Value::Array(b)) => a
+            .iter()
+            .zip(b)
+            .enumerate()
+            .find(|(_, (x, y))| !json_eq(x, y))
+            .map_or(format!("{path}: equal"), |(index, (x, y))| {
+                first_diff(x, y, &format!("{path}[{index}]"))
+            }),
+        _ => format!("{path}: rust={left} python={right}"),
+    }
+}
+
+#[allow(dead_code)]
+pub fn capture_app() -> Arc<App> {
+    let manifest: Value = serde_json::from_str(include_str!("../../tools/stubs.json")).unwrap();
+    let stamp = format!(
+        "{}-{}",
+        std::process::id(),
+        SEQUENCE.fetch_add(1, Ordering::Relaxed)
+    );
+    let stubs = std::env::temp_dir().join(format!("hexstrike-stubs-{stamp}"));
+    std::fs::create_dir_all(&stubs).unwrap();
+    let stub = "#!/bin/sh\nif [ \"$(basename \"$0\")\" = timeout ]; then shift; exec \"$@\"; fi\nprintf \"ARG:%s\\n\" \"$@\"\n";
+    for name in manifest["echo"].as_array().unwrap() {
+        let path = stubs.join(name.as_str().unwrap());
+        std::fs::write(&path, stub).unwrap();
+        let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+        std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o755);
+        std::fs::set_permissions(&path, permissions).unwrap();
+    }
+    for name in manifest["real"].as_array().unwrap() {
+        let name = name.as_str().unwrap();
+        let real = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+            .iter()
+            .map(|base| PathBuf::from(format!("{base}/{name}")))
+            .find(|path| path.exists())
+            .unwrap_or_else(|| panic!("the capture harness needs /usr/bin/{name}"));
+        std::os::unix::fs::symlink(real, stubs.join(name)).unwrap();
+    }
+    let files_dir = std::env::temp_dir().join(format!("hexstrike-files-{stamp}"));
+    std::fs::create_dir_all(&files_dir).unwrap();
+    let config = Config {
+        files_dir,
+        search_path: Some(vec![stubs]),
+        ..Config::default()
+    };
+    Arc::new(App::new(config))
+}

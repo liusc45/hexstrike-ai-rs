@@ -31,7 +31,7 @@ pub async fn call(app: &App, spec: &Spec, body: &Value) -> Result<(u16, Value), 
         };
     shell_args(spec, body)?;
     let command = httpx_flag(&rendered.command);
-    let launched = launch(app, spec, &command)?;
+    let launched = launch(app, spec.shell, &command)?;
     for dir in &rendered.mkdirs {
         std::fs::create_dir_all(dir).map_err(|error| ApiError::internal(&error.to_string()))?;
     }
@@ -46,10 +46,7 @@ pub async fn call(app: &App, spec: &Spec, body: &Value) -> Result<(u16, Value), 
             )
             .await
         }
-        Launch::Missing(program) => {
-            app.telemetry.record(false, 0.0);
-            envelope::unavailable(&program)
-        }
+        Launch::Missing(program) => unavailable(app, &program),
     };
     let value = envelope::with_recovery(value, rendered.recovery);
     match interp
@@ -59,6 +56,29 @@ pub async fn call(app: &App, spec: &Spec, body: &Value) -> Result<(u16, Value), 
         Ok(value) => Ok((200, value)),
         Err((status, body)) => Ok((status, body)),
     }
+}
+
+pub async fn command(app: &App, command: &str, use_cache: bool) -> Result<Value, ApiError> {
+    match launch(app, false, command)? {
+        Launch::Run(spawn) => {
+            Ok(execute(app, command, spawn, timeout_for(app, None), use_cache).await)
+        }
+        Launch::Missing(program) => Ok(unavailable(app, &program)),
+    }
+}
+
+pub async fn shell(app: &App, command: &str, use_cache: bool) -> Value {
+    let spawn = Spawn::shell(command).with_path(app.config.search_path.as_deref());
+    execute(app, command, spawn, timeout_for(app, None), use_cache).await
+}
+
+pub fn quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+pub fn unavailable(app: &App, program: &str) -> Value {
+    app.telemetry.record(false, 0.0);
+    envelope::unavailable(program)
 }
 
 pub async fn execute(
@@ -99,21 +119,25 @@ fn shell_args(spec: &Spec, body: &Value) -> Result<(), ApiError> {
     if !spec.shell {
         return Ok(());
     }
-    let Some(extra) = body.get("additional_args").and_then(Value::as_str) else {
-        return Ok(());
-    };
-    if extra.is_empty() {
-        return Ok(());
+    for key in spec.params.keys() {
+        let Some(value) = body.get(key).and_then(Value::as_str) else {
+            continue;
+        };
+        match tokenize::tokenize(value) {
+            Ok(tokenize::Tokenized::Args(_)) => {}
+            Ok(tokenize::Tokenized::NeedsShell(found)) => {
+                return Err(ApiError::bad_request(&format!(
+                    "Shell syntax '{found}' is not allowed in {key}"
+                )));
+            }
+            Err(_) => {
+                return Err(ApiError::bad_request(&format!(
+                    "Unbalanced quoting in {key}"
+                )));
+            }
+        }
     }
-    match tokenize::tokenize(extra) {
-        Ok(tokenize::Tokenized::Args(_)) => Ok(()),
-        Ok(tokenize::Tokenized::NeedsShell(found)) => Err(ApiError::bad_request(&format!(
-            "Shell syntax '{found}' is not allowed in additional_args"
-        ))),
-        Err(_) => Err(ApiError::bad_request(
-            "Unbalanced quoting in additional_args",
-        )),
-    }
+    Ok(())
 }
 
 fn httpx_flag(command: &str) -> String {
@@ -128,7 +152,7 @@ fn httpx_flag(command: &str) -> String {
     }
 }
 
-fn launch(app: &App, spec: &Spec, command: &str) -> Result<Launch, ApiError> {
+fn launch(app: &App, shell: bool, command: &str) -> Result<Launch, ApiError> {
     match tokenize::tokenize(command) {
         Ok(tokenize::Tokenized::Args(args)) if args.is_empty() => {
             Err(ApiError::bad_request("Rendered command is empty"))
@@ -142,7 +166,7 @@ fn launch(app: &App, spec: &Spec, command: &str) -> Result<Launch, ApiError> {
             }
             None => Ok(Launch::Missing(args[0].clone())),
         },
-        Ok(tokenize::Tokenized::NeedsShell(_)) if spec.shell => Ok(Launch::Run(
+        Ok(tokenize::Tokenized::NeedsShell(_)) if shell => Ok(Launch::Run(
             Spawn::shell(command).with_path(app.config.search_path.as_deref()),
         )),
         Ok(tokenize::Tokenized::NeedsShell(found)) => Err(ApiError::bad_request(&format!(
@@ -158,6 +182,7 @@ fn launch(app: &App, spec: &Spec, command: &str) -> Result<Launch, ApiError> {
 mod tests {
     use super::*;
     use crate::DEFAULT_TIMEOUT;
+    use axum::http::StatusCode;
 
     #[test]
     fn per_route_timeouts_are_clamped_to_one_second_and_one_hour() {
@@ -184,5 +209,42 @@ mod tests {
         let listed = format!("httpx -l {} -t 50", file.display());
         assert_eq!(httpx_flag(&listed), listed);
         std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
+    fn shell_routes_refuse_shell_syntax_in_every_parameter() {
+        let spec: Spec = serde_json::from_str(
+            r#"{"route":"uro","method":"POST","tool":null,"manual":false,"manual_reason":"","shell":true,
+                "params":{"input":{"default":"","has_default":true},"additional_args":{"default":"","has_default":true}},
+                "pre":[],"post":[]}"#,
+        )
+        .unwrap();
+        let plain = serde_json::json!({"input": "a b", "additional_args": "--whitelist x"});
+        assert!(shell_args(&spec, &plain).is_ok());
+        for key in ["input", "additional_args"] {
+            for value in ["a; id", "a | id", "a $(id)", "a `id`", "~/x", "a & id"] {
+                let error = shell_args(&spec, &serde_json::json!({ key: value })).unwrap_err();
+                assert_eq!(error.status, StatusCode::BAD_REQUEST, "{key}={value}");
+            }
+            let error = shell_args(&spec, &serde_json::json!({ key: "it's" })).unwrap_err();
+            assert_eq!(
+                error.status,
+                StatusCode::BAD_REQUEST,
+                "{key} with a broken quote"
+            );
+        }
+        let argv_only: Spec = serde_json::from_str(
+            r#"{"route":"x","method":"POST","tool":null,"manual":false,"manual_reason":"","shell":false,
+                "params":{"input":{"default":"","has_default":true}},"pre":[],"post":[]}"#,
+        )
+        .unwrap();
+        assert!(shell_args(&argv_only, &serde_json::json!({"input": "a; id"})).is_ok());
+    }
+
+    #[test]
+    fn quote_makes_any_value_one_shell_word() {
+        assert_eq!(quote("a b"), "'a b'");
+        assert_eq!(quote("it's"), "'it'\\''s'");
+        assert_eq!(quote(""), "''");
     }
 }
