@@ -14,8 +14,11 @@ use crate::{
     tokenize,
 };
 
-pub fn cache_key(command: &str) -> String {
-    format!("{command}:{{}}")
+pub fn cache_key(command: &str, body: &Value) -> String {
+    format!(
+        "{command}:{{}}:{}",
+        serde_json::to_string(body).unwrap_or_default()
+    )
 }
 
 pub enum Launch {
@@ -39,6 +42,7 @@ pub async fn call(app: &App, spec: &Spec, body: &Value) -> Result<(u16, Value), 
         Launch::Run(spawn) => {
             execute(
                 app,
+                &cache_key(&rendered.command, body),
                 &rendered.command,
                 spawn,
                 timeout_for(app, rendered.timeout),
@@ -60,16 +64,30 @@ pub async fn call(app: &App, spec: &Spec, body: &Value) -> Result<(u16, Value), 
 
 pub async fn command(app: &App, command: &str, use_cache: bool) -> Result<Value, ApiError> {
     match launch(app, false, command)? {
-        Launch::Run(spawn) => {
-            Ok(execute(app, command, spawn, timeout_for(app, None), use_cache).await)
-        }
+        Launch::Run(spawn) => Ok(execute(
+            app,
+            &cache_key(command, &Value::Null),
+            command,
+            spawn,
+            timeout_for(app, None),
+            use_cache,
+        )
+        .await),
         Launch::Missing(program) => Ok(unavailable(app, &program)),
     }
 }
 
 pub async fn shell(app: &App, command: &str, use_cache: bool) -> Value {
     let spawn = Spawn::shell(command).with_path(app.config.search_path.as_deref());
-    execute(app, command, spawn, timeout_for(app, None), use_cache).await
+    execute(
+        app,
+        &cache_key(command, &Value::Null),
+        command,
+        spawn,
+        timeout_for(app, None),
+        use_cache,
+    )
+    .await
 }
 
 pub fn quote(value: &str) -> String {
@@ -83,13 +101,13 @@ pub fn unavailable(app: &App, program: &str) -> Value {
 
 pub async fn execute(
     app: &App,
+    key: &str,
     command: &str,
     spawn: Spawn,
     timeout: Duration,
     use_cache: bool,
 ) -> Value {
-    let key = cache_key(command);
-    if use_cache && let Some(cached) = app.cache.get(&key) {
+    if use_cache && let Some(cached) = app.cache.get(key) {
         return cached;
     }
     let registry = &app.processes;
@@ -104,7 +122,7 @@ pub async fn execute(
     let success = !out.timed_out && out.return_code == 0 && out.spawn_error.is_none();
     app.telemetry.record(success, out.execution_time);
     if use_cache && value.get("success") == Some(&Value::Bool(true)) {
-        app.cache.set(key, value.clone());
+        app.cache.set(key.to_string(), value.clone());
     }
     value
 }
@@ -239,6 +257,56 @@ mod tests {
         )
         .unwrap();
         assert!(shell_args(&argv_only, &serde_json::json!({"input": "a; id"})).is_ok());
+    }
+
+    #[tokio::test]
+    async fn the_cache_key_includes_the_request_body() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("hexstrike-cache-key-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let stub = dir.join("hexstrike-key-stub");
+        std::fs::write(&stub, "#!/bin/sh\nprintf 'ran\\n'\n").unwrap();
+        let mut permissions = std::fs::metadata(&stub).unwrap().permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(&stub, permissions).unwrap();
+        let specs = r#"[{"route":"x","method":"POST","tool":null,"manual":false,"manual_reason":"","shell":false,
+            "params":{"target":{"default":"","has_default":true},"script":{"default":"","has_default":true}},
+            "pre":[{"op":"bset","target":"command","text":["hexstrike-key-stub ",{"var":"target"}]}],
+            "exec":{"op":"exec","kind":"plain","tool":null,"cache":[{"lit":true}],"cmd":"command"},
+            "post":[{"op":"result_set","key":"script","value":[{"var":"script"}]}]}]"#;
+        let config = crate::config::Config {
+            search_path: Some(vec![dir.clone()]),
+            ..Default::default()
+        };
+        let app = App::with_tools(config, specs);
+        let spec = app.tools.get("x").unwrap();
+        let first = serde_json::json!({"target": "a", "script": "one"});
+        let second = serde_json::json!({"target": "a", "script": "two"});
+        assert!(call(&app, spec, &first).await.is_ok());
+        assert!(
+            app.cache
+                .get(&cache_key("hexstrike-key-stub a", &first))
+                .is_some()
+        );
+        assert!(
+            app.cache
+                .get(&cache_key("hexstrike-key-stub a", &second))
+                .is_none(),
+            "a different body must not share the cache entry of the first"
+        );
+        assert!(call(&app, spec, &second).await.is_ok());
+        assert!(
+            app.cache
+                .get(&cache_key("hexstrike-key-stub a", &second))
+                .is_some()
+        );
+        assert_eq!(
+            cache_key("cmd", &serde_json::json!({"a": 1, "b": 2})),
+            cache_key("cmd", &serde_json::json!({"b": 2, "a": 1})),
+            "the key does not depend on the order of the JSON keys"
+        );
+        assert_ne!(cache_key("cmd", &Value::Null), cache_key("cmd", &first));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

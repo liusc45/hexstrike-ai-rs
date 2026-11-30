@@ -27,6 +27,7 @@ pub async fn command(
     let use_cache = body.get("use_cache").map(py_truthy).unwrap_or(true);
     let value = run::execute(
         &app,
+        &run::cache_key(command, &Value::Null),
         command,
         Spawn::shell(command).with_path(app.config.search_path.as_deref()),
         app.config.command_timeout,
