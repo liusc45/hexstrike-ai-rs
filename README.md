@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/hexstrike-logo.png" alt="Cangrejo con parche, el icono de este fork en Rust" width="220">
+</p>
+
 # hexstrike-ai-rs
 
 Fork en Rust de [0x4m4/hexstrike-ai](https://github.com/0x4m4/hexstrike-ai). El servidor HTTP (`hexstrike_server.py`, Flask) está reescrito en Rust con axum. El cliente MCP sigue siendo el de Python y habla con este servidor por HTTP.
