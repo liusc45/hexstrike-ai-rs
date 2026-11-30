@@ -62,3 +62,11 @@ The server rewrite is the product. The MCP client is not. Do not port `hexstrike
 ## Unsafe
 
 One block, `libc::killpg` in `src/executor.rs`. It kills the command's process group. It was not replaced with `/bin/kill` because a destructor cannot wait on another process. The binary has `#![forbid(unsafe_code)]`. The library does not.
+
+## Upstream logic taken
+
+Logic from upstream that this fork takes.
+
+1. Done: health aliases in `src/health.rs`. `nxc` also finds `crackmapexec`, `enum4linux-ng` also finds `enum4linux`, and `theharvester` also finds `theHarvester`. `httpx` is not counted if the file on `PATH` is a Python script (shebang contains `python`). `/health` gains two additive fields, `missing_essential_tools` and `tools_resolved`. Existing keys stay. `tools_status` stays 124 booleans. `total_tools_count` stays 127.
+2. Done: a non-loopback bind requires a token, in `src/config.rs`. The token comes from `HEXSTRIKE_TOKEN` or `--token`. Hosts other than `127.0.0.1`, `::1`, and `localhost` fail `parse()` without a token. There is no auth middleware. Loopback without a token still works.
+3. Done: `--lazy` and `--health-timeout` in `hexstrike_mcp.py`. `--health-timeout` defaults to 15 seconds and the health probe uses it, with two retries one second apart. `--lazy` skips the blocking health wait. Tool names, paths, and bodies do not change. The `self.ai_generate_payload` and `self.api_fuzzer` calls are left alone on purpose. Those routes stay 501. No payload or exploit logic.

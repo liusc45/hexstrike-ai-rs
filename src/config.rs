@@ -7,6 +7,7 @@ pub struct Config {
     pub allow_shell: bool,
     pub files_dir: PathBuf,
     pub search_path: Option<Vec<PathBuf>>,
+    pub token: Option<String>,
 }
 
 #[derive(Debug)]
@@ -23,8 +24,13 @@ impl Default for Config {
             allow_shell: false,
             files_dir: PathBuf::from("/tmp/hexstrike_files"),
             search_path: None,
+            token: None,
         }
     }
+}
+
+fn is_loopback(host: &str) -> bool {
+    host == "127.0.0.1" || host == "::1" || host.eq_ignore_ascii_case("localhost")
 }
 
 pub fn parse(args: &[String]) -> Result<Command, String> {
@@ -43,6 +49,9 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
     let mut config = Config {
         host: env("HEXSTRIKE_HOST", "127.0.0.1"),
         port: number(&env("HEXSTRIKE_PORT", "8888"), "HEXSTRIKE_PORT")?,
+        token: std::env::var("HEXSTRIKE_TOKEN")
+            .ok()
+            .filter(|value| !value.is_empty()),
         ..Config::default()
     };
     let mut flags = rest.iter();
@@ -51,8 +60,24 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             "--host" => config.host = value(&mut flags, flag)?.to_string(),
             "--port" => config.port = number(value(&mut flags, flag)?, flag)?,
             "--allow-shell" => config.allow_shell = true,
+            "--token" => {
+                let text = value(&mut flags, flag)?;
+                config.token = if text.is_empty() {
+                    None
+                } else {
+                    Some(text.to_string())
+                };
+            }
             other => return Err(format!("unknown flag '{other}'")),
         }
+    }
+    if !is_loopback(&config.host)
+        && config.token.as_ref().is_none_or(|token| token.is_empty())
+    {
+        return Err(format!(
+            "binding to non-loopback host '{}' requires HEXSTRIKE_TOKEN or --token",
+            config.host
+        ));
     }
     Ok(Command::Serve(config))
 }
@@ -124,5 +149,34 @@ mod tests {
         assert_eq!(config.port, 9000);
         assert_eq!(config.host, "127.0.0.1");
         assert!(!config.allow_shell);
+        assert_eq!(config.token, None);
+    }
+
+    #[test]
+    fn loopback_succeeds_without_token() {
+        let Command::Serve(config) = parse(&flags(&["--host", "127.0.0.1"])).unwrap() else {
+            panic!()
+        };
+        assert_eq!(config.token, None);
+        let Command::Serve(config) = parse(&flags(&["--host", "localhost"])).unwrap() else {
+            panic!()
+        };
+        assert_eq!(config.host, "localhost");
+        let Command::Serve(config) = parse(&flags(&["--host", "::1"])).unwrap() else {
+            panic!()
+        };
+        assert_eq!(config.host, "::1");
+    }
+
+    #[test]
+    fn remote_host_requires_token() {
+        let err = parse(&flags(&["--host", "0.0.0.0"])).unwrap_err();
+        assert!(err.contains("token"), "{err}");
+        let Command::Serve(config) =
+            parse(&flags(&["--host", "0.0.0.0", "--token", "secret"])).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(config.token.as_deref(), Some("secret"));
     }
 }

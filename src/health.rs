@@ -156,20 +156,59 @@ const CATEGORIES: &[(&str, &[&str])] = &[
     ("additional", ADDITIONAL),
 ];
 
+fn candidate_names(tool: &str) -> Vec<&str> {
+    match tool {
+        "nxc" => vec!["nxc", "crackmapexec"],
+        "enum4linux-ng" => vec!["enum4linux-ng", "enum4linux"],
+        "theharvester" => vec!["theharvester", "theHarvester"],
+        other => vec![other],
+    }
+}
+
+fn search_dirs(app: &App) -> Vec<PathBuf> {
+    match &app.config.search_path {
+        Some(dirs) => dirs.clone(),
+        None => std::env::var_os("PATH")
+            .map(|path| std::env::split_paths(&path).collect())
+            .unwrap_or_default(),
+    }
+}
+
+fn find_on_path(app: &App, name: &str) -> Option<PathBuf> {
+    search_dirs(app)
+        .into_iter()
+        .map(|dir| dir.join(name))
+        .find(|path| is_executable(path))
+}
+
+fn httpx_python_script(path: &Path) -> bool {
+    let Ok(bytes) = fs::read(path) else {
+        return false;
+    };
+    let Some(first) = bytes.split(|&b| b == b'\n').next() else {
+        return false;
+    };
+    let Ok(line) = std::str::from_utf8(first) else {
+        return false;
+    };
+    line.starts_with("#!") && line.to_ascii_lowercase().contains("python")
+}
+
 pub fn which(app: &App, tool: &str) -> Option<PathBuf> {
     if tool.contains('/') {
         let path = PathBuf::from(tool);
         return is_executable(&path).then_some(path);
     }
-    let dirs = match &app.config.search_path {
-        Some(dirs) => dirs.clone(),
-        None => std::env::var_os("PATH")
-            .map(|path| std::env::split_paths(&path).collect())
-            .unwrap_or_default(),
-    };
-    dirs.into_iter()
-        .map(|dir| dir.join(tool))
-        .find(|path| is_executable(path))
+    for name in candidate_names(tool) {
+        let Some(path) = find_on_path(app, name) else {
+            continue;
+        };
+        if tool == "httpx" && httpx_python_script(&path) {
+            continue;
+        }
+        return Some(path);
+    }
+    None
 }
 
 fn is_executable(path: &Path) -> bool {
@@ -178,14 +217,25 @@ fn is_executable(path: &Path) -> bool {
 
 pub async fn report(app: &App) -> Value {
     let mut status = Map::new();
+    let mut tools_resolved = Map::new();
     for (_, tools) in CATEGORIES {
         for tool in *tools {
+            let path = which(app, tool);
             status
                 .entry((*tool).to_string())
-                .or_insert_with(|| json!(which(app, tool).is_some()));
+                .or_insert_with(|| json!(path.is_some()));
+            tools_resolved.entry((*tool).to_string()).or_insert_with(|| {
+                path.map(|p| json!(p.to_string_lossy()))
+                    .unwrap_or(Value::Null)
+            });
         }
     }
     let is_up = |tool: &str| status.get(tool) == Some(&Value::Bool(true));
+    let missing_essential_tools: Vec<Value> = ESSENTIAL
+        .iter()
+        .filter(|tool| !is_up(tool))
+        .map(|tool| json!(*tool))
+        .collect();
     let categories: Map<String, Value> = CATEGORIES
         .iter()
         .map(|(name, tools)| {
@@ -201,6 +251,8 @@ pub async fn report(app: &App) -> Value {
         "message": "HexStrike AI Tools API Server is operational",
         "version": crate::VERSION,
         "tools_status": status,
+        "missing_essential_tools": missing_essential_tools,
+        "tools_resolved": tools_resolved,
         "all_essential_tools_available": ESSENTIAL.iter().all(|tool| is_up(tool)),
         "total_tools_available": status.values().filter(|v| *v == &Value::Bool(true)).count(),
         "total_tools_count": CATEGORIES.iter().map(|(_, tools)| tools.len()).sum::<usize>(),
@@ -238,6 +290,34 @@ mod tests {
         assert!(which(&app, "hexstrike-which-probe").is_some());
         assert!(which(&app, "hexstrike-which-plain").is_none());
         assert!(which(&app, "hexstrike-which-absent").is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn which_resolves_aliases_and_filters_python_httpx() {
+        let dir = std::env::temp_dir().join(format!("hexstrike-alias-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("crackmapexec"), "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(dir.join("crackmapexec"), fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::write(dir.join("httpx"), "#!/usr/bin/python3\n").unwrap();
+        std::fs::set_permissions(dir.join("httpx"), fs::Permissions::from_mode(0o755)).unwrap();
+        let app = App::with_tools(
+            crate::config::Config {
+                search_path: Some(vec![dir.clone()]),
+                ..Default::default()
+            },
+            "[]",
+        );
+        assert_eq!(
+            which(&app, "nxc").as_deref(),
+            Some(dir.join("crackmapexec").as_path())
+        );
+        assert!(which(&app, "httpx").is_none());
+        std::fs::write(dir.join("httpx"), "#!/bin/sh\n").unwrap();
+        assert_eq!(
+            which(&app, "httpx").as_deref(),
+            Some(dir.join("httpx").as_path())
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 

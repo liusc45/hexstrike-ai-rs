@@ -22,6 +22,7 @@ import os
 import argparse
 import logging
 from typing import Dict, Any, Optional
+from urllib.parse import urlparse
 import requests
 import time
 from datetime import datetime
@@ -147,7 +148,7 @@ MAX_RETRIES = 3  # Maximum number of retries for connection attempts
 class HexStrikeClient:
     """Enhanced client for communicating with the HexStrike AI API Server"""
 
-    def __init__(self, server_url: str, timeout: int = DEFAULT_REQUEST_TIMEOUT):
+    def __init__(self, server_url: str, timeout: int = DEFAULT_REQUEST_TIMEOUT, health_timeout: int = 15, lazy: bool = False):
         """
         Initialize the HexStrike AI Client
 
@@ -155,18 +156,24 @@ class HexStrikeClient:
             server_url: URL of the HexStrike AI API Server
             timeout: Request timeout in seconds
         """
+        parsed = urlparse(server_url)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError(f"server URL must be http or https, got {server_url!r}")
         self.server_url = server_url.rstrip("/")
         self.timeout = timeout
         self.session = requests.Session()
+        self.session.max_redirects = 0
 
-        # Try to connect to server with retries
+        if lazy:
+            return
+
         connected = False
-        for i in range(MAX_RETRIES):
+        health_attempts = 2
+        for i in range(health_attempts):
             try:
-                logger.info(f"🔗 Attempting to connect to HexStrike AI API at {server_url} (attempt {i+1}/{MAX_RETRIES})")
-                # First try a direct connection test before using the health endpoint
+                logger.info(f"🔗 Attempting to connect to HexStrike AI API at {server_url} (attempt {i+1}/{health_attempts})")
                 try:
-                    test_response = self.session.get(f"{self.server_url}/health", timeout=5)
+                    test_response = self.session.get(f"{self.server_url}/health", timeout=health_timeout, allow_redirects=False)
                     test_response.raise_for_status()
                     health_check = test_response.json()
                     connected = True
@@ -176,16 +183,19 @@ class HexStrikeClient:
                     break
                 except requests.exceptions.ConnectionError:
                     logger.warning(f"🔌 Connection refused to {server_url}. Make sure the HexStrike AI server is running.")
-                    time.sleep(2)  # Wait before retrying
+                    if i + 1 < health_attempts:
+                        time.sleep(1)
                 except Exception as e:
                     logger.warning(f"⚠️  Connection test failed: {str(e)}")
-                    time.sleep(2)  # Wait before retrying
+                    if i + 1 < health_attempts:
+                        time.sleep(1)
             except Exception as e:
                 logger.warning(f"❌ Connection attempt {i+1} failed: {str(e)}")
-                time.sleep(2)  # Wait before retrying
+                if i + 1 < health_attempts:
+                    time.sleep(1)
 
         if not connected:
-            error_msg = f"Failed to establish connection to HexStrike AI API Server at {server_url} after {MAX_RETRIES} attempts"
+            error_msg = f"Failed to establish connection to HexStrike AI API Server at {server_url} after {health_attempts} attempts"
             logger.error(error_msg)
             # We'll continue anyway to allow the MCP server to start, but tools will likely fail
 
@@ -206,8 +216,10 @@ class HexStrikeClient:
         url = f"{self.server_url}/{endpoint}"
 
         try:
-            logger.debug(f"📡 GET {url} with params: {params}")
-            response = self.session.get(url, params=params, timeout=self.timeout)
+            logger.debug("GET %s", url)
+            response = self.session.get(url, params=params, timeout=self.timeout, allow_redirects=False)
+            if 300 <= response.status_code < 400:
+                return {"error": "Request failed: redirect refused", "success": False}
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:
@@ -231,8 +243,10 @@ class HexStrikeClient:
         url = f"{self.server_url}/{endpoint}"
 
         try:
-            logger.debug(f"📡 POST {url} with data: {json_data}")
-            response = self.session.post(url, json=json_data, timeout=self.timeout)
+            logger.debug("POST %s", url)
+            response = self.session.post(url, json=json_data, timeout=self.timeout, allow_redirects=False)
+            if 300 <= response.status_code < 400:
+                return {"error": "Request failed: redirect refused", "success": False}
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:
@@ -5421,6 +5435,8 @@ def parse_args():
     parser.add_argument("--timeout", type=int, default=DEFAULT_REQUEST_TIMEOUT,
                       help=f"Request timeout in seconds (default: {DEFAULT_REQUEST_TIMEOUT})")
     parser.add_argument("--debug", action="store_true", help="Enable debug logging")
+    parser.add_argument("--lazy", action="store_true", help="Skip blocking health probe on startup")
+    parser.add_argument("--health-timeout", type=int, default=15, help="Health probe timeout in seconds (default: 15)")
     return parser.parse_args()
 
 def main():
@@ -5438,22 +5454,24 @@ def main():
 
     try:
         # Initialize the HexStrike AI client
-        hexstrike_client = HexStrikeClient(args.server, args.timeout)
+        hexstrike_client = HexStrikeClient(
+            args.server, args.timeout, health_timeout=args.health_timeout, lazy=args.lazy
+        )
 
-        # Check server health and log the result
-        health = hexstrike_client.check_health()
-        if "error" in health:
-            logger.warning(f"⚠️  Unable to connect to HexStrike AI API server at {args.server}: {health['error']}")
-            logger.warning("🚀 MCP server will start, but tool execution may fail")
-        else:
-            logger.info(f"🎯 Successfully connected to HexStrike AI API server at {args.server}")
-            logger.info(f"🏥 Server health status: {health['status']}")
-            logger.info(f"📊 Version: {health.get('version', 'unknown')}")
-            if not health.get("all_essential_tools_available", False):
-                logger.warning("⚠️  Not all essential tools are available on the HexStrike server")
-                missing_tools = [tool for tool, available in health.get("tools_status", {}).items() if not available]
-                if missing_tools:
-                    logger.warning(f"❌ Missing tools: {', '.join(missing_tools[:5])}{'...' if len(missing_tools) > 5 else ''}")
+        if not args.lazy:
+            health = hexstrike_client.check_health()
+            if "error" in health:
+                logger.warning(f"⚠️  Unable to connect to HexStrike AI API server at {args.server}: {health['error']}")
+                logger.warning("🚀 MCP server will start, but tool execution may fail")
+            else:
+                logger.info(f"🎯 Successfully connected to HexStrike AI API server at {args.server}")
+                logger.info(f"🏥 Server health status: {health['status']}")
+                logger.info(f"📊 Version: {health.get('version', 'unknown')}")
+                if not health.get("all_essential_tools_available", False):
+                    logger.warning("⚠️  Not all essential tools are available on the HexStrike server")
+                    missing_tools = [tool for tool, available in health.get("tools_status", {}).items() if not available]
+                    if missing_tools:
+                        logger.warning(f"❌ Missing tools: {', '.join(missing_tools[:5])}{'...' if len(missing_tools) > 5 else ''}")
 
         # Set up and run the MCP server
         mcp = setup_mcp_server(hexstrike_client)
