@@ -612,3 +612,71 @@ async fn a_token_is_checked_on_every_request_except_health() {
         .unwrap();
     assert_eq!(allowed.status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn a_body_that_is_not_json_is_refused_like_flask_did() {
+    use axum::body::Body;
+    use axum::http::Request;
+    use hexstrike::routes::router;
+    use tower::ServiceExt;
+
+    let post = |content_type: Option<&str>, body: &'static str| {
+        let mut request = Request::builder()
+            .method("POST")
+            .uri("/api/tools/fake")
+            .header("content-length", body.len());
+        if let Some(value) = content_type {
+            request = request.header("content-type", value);
+        }
+        request.body(Body::from(body)).unwrap()
+    };
+    let text = r#"{"target":"127.0.0.1"}"#;
+    for content_type in [
+        Some("text/plain"),
+        Some("application/x-www-form-urlencoded"),
+        None,
+    ] {
+        let status = router(test_app())
+            .oneshot(post(content_type, text))
+            .await
+            .unwrap()
+            .status();
+        assert_eq!(
+            status,
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "{content_type:?}"
+        );
+    }
+    let reached_handler = StatusCode::BAD_REQUEST;
+    let status = router(test_app())
+        .oneshot(post(Some("application/json; charset=utf-8"), r#"{}"#))
+        .await
+        .unwrap()
+        .status();
+    assert_eq!(status, reached_handler);
+    let status = router(test_app())
+        .oneshot(post(None, ""))
+        .await
+        .unwrap()
+        .status();
+    assert_eq!(status, reached_handler);
+}
+
+#[tokio::test]
+async fn every_manual_route_answers_501_until_it_is_ported() {
+    let app = Arc::new(hexstrike::App::new(Config::default()));
+    let mut manual = 0;
+    for spec in app.tools.all().filter(|spec| spec.manual) {
+        manual += 1;
+        let (status, value) = call(
+            app.clone(),
+            "POST",
+            &format!("/api/tools/{}", spec.route),
+            Some(json!({})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_IMPLEMENTED, "{}", spec.route);
+        assert_eq!(value["not_implemented"], true, "{}", spec.route);
+    }
+    assert_eq!(manual, 15);
+}

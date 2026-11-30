@@ -76,8 +76,33 @@ pub fn router(app: Arc<App>) -> Router {
         )
         .fallback(system::not_found)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
+        .layer(middleware::from_fn(json_only))
         .layer(middleware::from_fn_with_state(app.clone(), require_token))
         .with_state(app)
+}
+
+async fn json_only(request: Request, next: Next) -> Result<Response, ApiError> {
+    let headers = request.headers();
+    let has_body = headers
+        .get(axum::http::header::CONTENT_LENGTH)
+        .is_some_and(|len| std::str::from_utf8(len.as_bytes()).is_ok_and(|len| len != "0"))
+        || headers.contains_key(axum::http::header::TRANSFER_ENCODING);
+    let is_json = headers
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| {
+            value
+                .split(';')
+                .next()
+                .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("application/json"))
+        });
+    if has_body && !is_json {
+        return Err(ApiError::new(
+            axum::http::StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "Content-Type must be application/json",
+        ));
+    }
+    Ok(next.run(request).await)
 }
 
 async fn require_token(
