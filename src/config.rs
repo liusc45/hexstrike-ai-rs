@@ -1,0 +1,112 @@
+use std::path::PathBuf;
+
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub host: String,
+    pub port: u16,
+    pub allow_shell: bool,
+    pub files_dir: PathBuf,
+    pub search_path: Option<Vec<PathBuf>>,
+}
+
+#[derive(Debug)]
+pub enum Command {
+    Serve(Config),
+    Mcp,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            host: "127.0.0.1".into(),
+            port: 8888,
+            allow_shell: false,
+            files_dir: PathBuf::from("/tmp/hexstrike_files"),
+            search_path: None,
+        }
+    }
+}
+
+pub fn parse(args: &[String]) -> Result<Command, String> {
+    match args.first().map(String::as_str) {
+        Some("mcp") => return Ok(Command::Mcp),
+        Some(other) if other != "serve" => {
+            return Err(format!("unknown command '{other}' (expected: serve, mcp)"));
+        }
+        _ => {}
+    }
+    let rest = if args.first().map(String::as_str) == Some("serve") {
+        &args[1..]
+    } else {
+        args
+    };
+    let mut config = Config {
+        host: env("HEXSTRIKE_HOST", "127.0.0.1"),
+        port: number(&env("HEXSTRIKE_PORT", "8888"), "HEXSTRIKE_PORT")?,
+        ..Config::default()
+    };
+    let mut flags = rest.iter();
+    while let Some(flag) = flags.next() {
+        match flag.as_str() {
+            "--host" => config.host = value(&mut flags, flag)?.to_string(),
+            "--port" => config.port = number(value(&mut flags, flag)?, flag)?,
+            "--allow-shell" => config.allow_shell = true,
+            other => return Err(format!("unknown flag '{other}'")),
+        }
+    }
+    Ok(Command::Serve(config))
+}
+
+fn env(key: &str, default: &str) -> String {
+    std::env::var(key)
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| default.to_string())
+}
+
+fn number<T: std::str::FromStr>(text: &str, what: &str) -> Result<T, String> {
+    text.trim()
+        .parse()
+        .map_err(|_| format!("{what} must be a number, got '{text}'"))
+}
+
+fn value<'a>(flags: &mut impl Iterator<Item = &'a String>, flag: &str) -> Result<&'a str, String> {
+    flags
+        .next()
+        .map(String::as_str)
+        .ok_or_else(|| format!("{flag} needs a value"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn flags(args: &[&str]) -> Vec<String> {
+        args.iter().map(ToString::to_string).collect()
+    }
+
+    #[test]
+    fn defaults_bind_to_loopback_without_shell() {
+        let Command::Serve(config) = parse(&flags(&[])).unwrap() else {
+            panic!()
+        };
+        assert_eq!(config.host, "127.0.0.1");
+        assert_eq!(config.port, 8888);
+        assert!(!config.allow_shell);
+    }
+
+    #[test]
+    fn flags_and_subcommands() {
+        let Command::Serve(config) =
+            parse(&flags(&["serve", "--port", "9000", "--allow-shell"])).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(config.port, 9000);
+        assert!(config.allow_shell);
+        assert!(matches!(parse(&flags(&["mcp"])), Ok(Command::Mcp)));
+        assert!(parse(&flags(&["--port"])).is_err());
+        assert!(parse(&flags(&["--port", "x"])).is_err());
+        assert!(parse(&flags(&["wat"])).is_err());
+    }
+}

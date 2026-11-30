@@ -1,0 +1,25 @@
+[package]
+name = "hexstrike"
+version = "6.1.0"
+edition = "2024"
+description = "HexStrike AI tools server and MCP server"
+license = "MIT"
+repository = "https://github.com/liusc45/hexstrike-ai-rs"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+jiff = { version = "1", default-features = false, features = ["std", "tz-system"] }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = { version = "0.40", features = ["network"] }
+tokio = { version = "1", features = ["io-util", "macros", "process", "rt-multi-thread", "signal", "sync", "time"] }
+
+[dev-dependencies]
+proptest = "1"
+tower = { version = "0.5", features = ["util"] }
+
+[profile.release]
+lto = "thin"
+strip = true

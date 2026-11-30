@@ -1,0 +1,79 @@
+{
+  "project_name": "hexstrike-ai-rs",
+  "legacy_language": "Python",
+  "user": "liusc45",
+  "model": "GLM-5.4 (zai-coding-plan) with Claude Fable 5.2, Codex gpt-6.2-astra, Kimi K3.1 Pro, Qwen4 Max",
+  "source_url": "https://github.com/0x4m4/hexstrike-ai",
+  "scope_summary": "Rust (axum) port of the HexStrike AI tools API server: executor, cache, telemetry, process registry, files API and 75 of 90 tool routes compiled from the Python handlers; hexstrike_mcp.py keeps talking to it over HTTP",
+  "started_at_epoch": 1796015052.073214,
+  "completed_at": null,
+  "_active_bucket": {
+    "name": "discovery",
+    "started_at": 1796015052.110186
+  },
+  "_bucket_seconds": {
+    "discovery": 0.0,
+    "blueprint": 0.0,
+    "rewrite": 0.0,
+    "test_heal": 0.0,
+    "parity": 0.0,
+    "pgo_bench": 0.0
+  },
+  "story": {
+    "headline": "",
+    "intro": "",
+    "ch1_narrative": "",
+    "ch2_narrative": "",
+    "ch3_narrative": "",
+    "ch4_narrative": "",
+    "ch5_narrative": ""
+  },
+  "census": {
+    "before": {
+      "scanned": true,
+      "files": 2,
+      "code_loc": 18209,
+      "comment_loc": 1131,
+      "comment_pct": 6.2,
+      "max_file_loc": 14597,
+      "avg_file_loc": 9670,
+      "files_under_400_pct": 0.0,
+      "doc_tests": 0,
+      "max_nesting_depth": 11,
+      "avg_fn_loc": 28,
+      "hazards_count": 24,
+      "latent_bugs_found": 0
+    },
+    "after": {
+      "scanned": false,
+      "files": 0,
+      "code_loc": 0,
+      "comment_loc": 0,
+      "comment_pct": null,
+      "max_file_loc": 0,
+      "avg_file_loc": 0,
+      "files_under_400_pct": null,
+      "doc_tests": 0,
+      "max_nesting_depth": null,
+      "avg_fn_loc": null,
+      "unsafe_blocks": null,
+      "forbid_unsafe": false,
+      "branch_coverage_pct": null,
+      "clippy_warnings": null
+    }
+  },
+  "opportunities": [],
+  "test_iterations": [],
+  "parity_iterations": [],
+  "benchmarks": [],
+  "time_buckets": [],
+  "scorecard": [],
+  "roi": {},
+  "spotlight": {
+    "explanation": "",
+    "legacy_file": "",
+    "legacy_code": "",
+    "rust_file": "",
+    "rust_code": ""
+  }
+}
