@@ -37,6 +37,9 @@ socket.create_connection = _blocked
 import hexstrike_server as server
 server.app.run(host="127.0.0.1", port=int(sys.argv[1]), threaded=True, use_reloader=False)
 """
+SANDBOX = ('(version 1)(allow default)(deny network*)(allow network-bind (local ip "localhost:*"))'
+           '(allow network-inbound (local ip "localhost:*"))(deny file-write* (subpath "/Users"))'
+           '(deny file-write* (subpath "/etc"))')
 
 
 def tool_names():
@@ -110,7 +113,12 @@ def main():
     work = tempfile.mkdtemp(prefix="hexstrike-capture-")
     port = ab_stubs.free_port()
     env = dict(os.environ, PATH=stubs, PYTHONPATH=REPO)
-    server = subprocess.Popen([options.python, "-c", BOOTSTRAP, str(port)], cwd=work, env=env,
+    command = [options.python, "-c", BOOTSTRAP, str(port)]
+    if os.path.exists("/usr/bin/sandbox-exec"):
+        command = ["/usr/bin/sandbox-exec", "-p", SANDBOX, *command]
+    else:
+        print("warning: no sandbox-exec, so a child process of the Python server could reach the network")
+    server = subprocess.Popen(command, cwd=work, env=env,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
     fixtures = []
