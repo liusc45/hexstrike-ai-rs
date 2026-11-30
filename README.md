@@ -23,6 +23,16 @@ I tried the original Python server and it hung. The process stopped answering an
 
 The crab with the pirate patch replaces the bear. That is the mark of the change.
 
+On the same machine, with stub tools rather than a real pentest:
+
+| | Python | Rust |
+|---|---|---|
+| Idle RAM | 40.5 MB | 8.2 MB |
+| Time until `/health` | 2,253 ms | 321 ms |
+| 600 stub calls | 7,250 ms, 100.7 MB | 2,519 ms, 14.7 MB |
+
+The release binary is 2.7 MB. The Python virtualenv that ran the old server was 128 MB. A local Docker image of this fork is 11.5 MB.
+
 Upstream is owned and developed by [OTT Cybersecurity LLC](https://overthetop.ae/). This fork does not change that.
 
 ---
@@ -67,8 +77,9 @@ The server listens on `127.0.0.1:8888`. If that port is already taken:
 
 | Flag | Effect |
 |---|---|
-| `--host` | Bind address. Default `127.0.0.1`. `localhost` and `::1` work. |
+| `--host` | Bind address. Default `127.0.0.1`. `localhost` and `::1` work. Any other host refuses to start unless a token is set. |
 | `--port` | Port. Default `8888`. |
+| `--token` | Required together with a non-loopback `--host`. `HEXSTRIKE_TOKEN` does the same. The token is a startup gate. Requests are not checked against it yet. |
 | `--allow-shell` | Enables `POST /api/command`. Without it the route answers 403. |
 
 `HEXSTRIKE_HOST` and `HEXSTRIKE_PORT` do the same. A flag wins over the variable. The process exits 0 on SIGTERM and on Ctrl-C.
@@ -89,8 +100,12 @@ The image listens on all interfaces. The port mapping is what keeps it on loopba
 The client is still Python. Point it at the server:
 
 ```bash
-python3 hexstrike_mcp.py --server http://127.0.0.1:8888
+uv run python hexstrike_mcp.py --server http://127.0.0.1:8888 --lazy
 ```
+
+`--lazy` starts the MCP process without waiting on `/health`, so a slow machine does not kill the stdio handshake. `--health-timeout` defaults to 15 seconds. Without `--lazy` the client probes `/health` twice, one second apart, and does not follow redirects.
+
+`uv` installs only `mcp` and `requests`. The Flask, Selenium, angr and pwntools lines in `requirements.txt` belong to the old server, not to this client.
 
 Claude Desktop, Cursor, or another MCP client:
 
@@ -120,7 +135,9 @@ Install the CLIs you actually use (Homebrew, apt, or the upstream list). The ser
 curl -s http://127.0.0.1:8888/health
 ```
 
-A healthy answer has `"status": "healthy"` and `"version": "6.1.0"`.
+A healthy answer has `"status": "healthy"` and `"version": "6.1.0"`. `tools_status` is still a map of booleans. Two fields are added: `missing_essential_tools` and `tools_resolved`.
+
+Name lookup follows a short alias list. `nxc` counts if `crackmapexec` is installed. `enum4linux-ng` counts if `enum4linux` is installed. `theharvester` also finds `theHarvester`. A `httpx` whose file starts with a Python shebang is ignored, so a pip script is not reported as the ProjectDiscovery binary.
 
 `POST /api/intelligence/analyze-target` answers **501**. That family was in-process Python and is not ported. Do not use it as a health check.
 
@@ -157,11 +174,11 @@ Network and web tools whose route was compiled still work the same way: `nmap_sc
 
 ## Security
 
-- The server binds to loopback by default. Do not expose it on a public interface.
+- The server binds to loopback by default. A non-loopback `--host` will not start unless `HEXSTRIKE_TOKEN` or `--token` is set. That check is only at startup. The token is not enforced on each request yet, so do not treat it as authentication.
+- The MCP client refuses a server URL that is not `http` or `https`, and it does not follow redirects.
 - With `--allow-shell`, an agent can run shell commands as the user who started the server.
 - Run it where that is acceptable: a test VM, or a machine you control.
 - Only test systems you own or have written permission to test.
-- This fork does not add authentication. Upstream did not send a bearer token.
 
 ---
 

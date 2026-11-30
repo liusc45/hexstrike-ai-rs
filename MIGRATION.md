@@ -25,7 +25,7 @@ The reason is practical. The Python server hung in use. The process stopped answ
 - The same 1,844 requests against a real Python server and against this binary, with stubs that print their arguments: 1,762 identical envelopes and 0 unclassified differences. The other 85 are broken quoting (Python runs them, Rust answers 400), the upstream ghidra `timeout=` bug, the text of a 500, and a stale `recovery_info` that Python keeps in its cache.
 - Unit, HTTP contract, behaviour, file-confinement, golden, and property tests. The last full run passed.
 
-On the same machine, 600 calls to a stub: Python 7,250 ms and 100.7 MB, Rust 2,519 ms and 14.7 MB. Startup until `/health` was 2,253 ms against 321 ms. That measures the server with fake tools, not a real pentest.
+On the same machine, 600 calls to a stub: Python 7,250 ms and 100.7 MB, Rust 2,519 ms and 14.7 MB. Startup until `/health` was 2,253 ms against 321 ms. Idle RSS was 40.5 MB against 8.2 MB. The release binary is 2.7 MB. The Python virtualenv was 128 MB. That measures the server with fake tools, not a real pentest.
 
 ## Intentional differences
 
