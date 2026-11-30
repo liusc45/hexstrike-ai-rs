@@ -1,0 +1,127 @@
+[
+ {
+  "name": "empty",
+  "route": "/api/tools/graphql_scanner",
+  "body": {}
+ },
+ {
+  "name": "endpoint_only",
+  "route": "/api/tools/graphql_scanner",
+  "body": {
+   "endpoint": "http://127.0.0.1:9/graphql"
+  }
+ },
+ {
+  "name": "no_introspection",
+  "route": "/api/tools/graphql_scanner",
+  "body": {
+   "endpoint": "http://127.0.0.1:9/graphql",
+   "introspection": false
+  }
+ },
+ {
+  "name": "depth_zero",
+  "route": "/api/tools/graphql_scanner",
+  "body": {
+   "endpoint": "http://127.0.0.1:9/graphql",
+   "query_depth": 0
+  }
+ },
+ {
+  "name": "depth_string",
+  "route": "/api/tools/graphql_scanner",
+  "body": {
+   "endpoint": "http://127.0.0.1:9/graphql",
+   "query_depth": "5"
+  }
+ },
+ {
+  "name": "endpoint_number",
+  "route": "/api/tools/graphql_scanner",
+  "body": {
+   "endpoint": 5
+  }
+ },
+ {
+  "name": "empty",
+  "route": "/api/tools/jwt_analyzer",
+  "body": {}
+ },
+ {
+  "name": "hs256_no_exp",
+  "route": "/api/tools/jwt_analyzer",
+  "body": {
+   "jwt_token": "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAiMSJ9.sig"
+  }
+ },
+ {
+  "name": "hs256_with_exp",
+  "route": "/api/tools/jwt_analyzer",
+  "body": {
+   "jwt_token": "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAiMSIsICJleHAiOiA5OTk5OTk5OTk5fQ.sig"
+  }
+ },
+ {
+  "name": "none_algorithm",
+  "route": "/api/tools/jwt_analyzer",
+  "body": {
+   "jwt_token": "eyJhbGciOiAibm9uZSIsICJ0eXAiOiAiSldUIn0.eyJzdWIiOiAiMSJ9."
+  }
+ },
+ {
+  "name": "none_with_target",
+  "route": "/api/tools/jwt_analyzer",
+  "body": {
+   "jwt_token": "eyJhbGciOiAibm9uZSIsICJ0eXAiOiAiSldUIn0.eyJzdWIiOiAiMSJ9.",
+   "target_url": "http://127.0.0.1:9/me"
+  }
+ },
+ {
+  "name": "malformed",
+  "route": "/api/tools/jwt_analyzer",
+  "body": {
+   "jwt_token": "abc"
+  }
+ },
+ {
+  "name": "two_parts",
+  "route": "/api/tools/jwt_analyzer",
+  "body": {
+   "jwt_token": "a.b"
+  }
+ },
+ {
+  "name": "token_is_a_number",
+  "route": "/api/tools/jwt_analyzer",
+  "body": {
+   "jwt_token": 5
+  }
+ },
+ {
+  "name": "empty",
+  "route": "/api/tools/api_schema_analyzer",
+  "body": {}
+ },
+ {
+  "name": "url_stub_output",
+  "route": "/api/tools/api_schema_analyzer",
+  "body": {
+   "schema_url": "http://127.0.0.1:9/openapi.json"
+  }
+ },
+ {
+  "name": "graphql_type",
+  "route": "/api/tools/api_schema_analyzer",
+  "body": {
+   "schema_url": "http://127.0.0.1:9/schema",
+   "schema_type": "graphql"
+  }
+ },
+ {
+  "name": "url_is_a_number",
+  "route": "/api/tools/api_schema_analyzer",
+  "body": {
+   "schema_url": 5
+  }
+ }
+]

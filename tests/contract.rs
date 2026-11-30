@@ -663,7 +663,7 @@ async fn a_body_that_is_not_json_is_refused_like_flask_did() {
 }
 
 #[tokio::test]
-async fn every_manual_route_answers_501_until_it_is_ported() {
+async fn every_manual_route_is_either_in_process_or_answers_501() {
     let app = Arc::new(hexstrike::App::new(Config::default()));
     let mut manual = 0;
     for spec in app.tools.all().filter(|spec| spec.manual) {
@@ -675,8 +675,13 @@ async fn every_manual_route_answers_501_until_it_is_ported() {
             Some(json!({})),
         )
         .await;
-        assert_eq!(status, StatusCode::NOT_IMPLEMENTED, "{}", spec.route);
-        assert_eq!(value["not_implemented"], true, "{}", spec.route);
+        if hexstrike::tools::IN_PROCESS.contains(&spec.route.as_str()) {
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{}", spec.route);
+        } else {
+            assert_eq!(status, StatusCode::NOT_IMPLEMENTED, "{}", spec.route);
+            assert_eq!(value["not_implemented"], true, "{}", spec.route);
+        }
     }
     assert_eq!(manual, 15);
+    assert_eq!(hexstrike::tools::IN_PROCESS.len(), 3);
 }

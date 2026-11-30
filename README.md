@@ -43,7 +43,7 @@ Upstream is owned and developed by [OTT Cybersecurity LLC](https://overthetop.ae
 graph TD
     A[AI agent] -->|MCP stdio| B[hexstrike_mcp.py]
     B -->|HTTP JSON| C[hexstrike serve]
-    C --> D[75 tool routes]
+    C --> D[78 tool routes]
     C --> E[files, processes, cache, telemetry]
     C --> F[501: manual tools and in-process families]
     D --> G[nmap, nuclei, and the other CLIs on PATH]
@@ -160,7 +160,7 @@ Name lookup follows a short alias list. `nxc` counts if `crackmapexec` is instal
 
 ## What runs
 
-Of 90 `/api/tools/*` routes, **75 run**. The other 15 answer 501, because the Python handler wrote a temp script, built a list, or ran inside the process: angr, api_fuzzer, api_schema_analyzer, browser-agent, burpsuite-alternative, enum4linux-ng, gdb, gdb-peda, graphql_scanner, http-framework, jwt_analyzer, metasploit, pacu, pwntools, radare2.
+Of 90 `/api/tools/*` routes, **78 run**. 75 are generated from the Python handlers. Three are written in Rust because each one runs several commands and reads their output: `graphql_scanner`, `jwt_analyzer` and `api_schema_analyzer`. Their answers are pinned to the Python server. The other 12 answer 501: angr, api_fuzzer, browser-agent, burpsuite-alternative, enum4linux-ng, gdb, gdb-peda, http-framework, metasploit, pacu, pwntools, radare2.
 
 These families also answer 501: `/api/visual`, `/api/intelligence`, `/api/bugbounty`, `/api/ai`, `/api/vuln-intel`.
 
@@ -183,7 +183,7 @@ These families also answer 501: `/api/visual`, `/api/intelligence`, `/api/bugbou
 
 ### MCP tools that still call a live route
 
-Network and web tools whose route was compiled still work the same way: `nmap_scan`, `rustscan_scan`, `masscan_scan`, `gobuster_scan`, `feroxbuster_scan`, `ffuf_scan`, `nuclei_scan`, `sqlmap_scan`, `trivy_scan`, and the rest of the 75. Tools whose route is 501 still exist in the MCP client. The client turns that HTTP error into `{"error": "Request failed: …", "success": false}`, which is what it already did.
+Network and web tools whose route was compiled still work the same way: `nmap_scan`, `rustscan_scan`, `masscan_scan`, `gobuster_scan`, `feroxbuster_scan`, `ffuf_scan`, `nuclei_scan`, `sqlmap_scan`, `trivy_scan`, and the rest of the 78. Tools whose route is 501 still exist in the MCP client. The client turns that HTTP error into `{"error": "Request failed: …", "success": false}`, which is what it already did.
 
 ---
 

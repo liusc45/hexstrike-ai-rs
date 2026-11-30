@@ -1,0 +1,504 @@
+[
+ {
+  "name": "empty",
+  "method": "POST",
+  "route": "/api/tools/graphql_scanner",
+  "query": "",
+  "body": {},
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "GraphQL endpoint parameter is required"
+  }
+ },
+ {
+  "name": "endpoint_only",
+  "method": "POST",
+  "route": "/api/tools/graphql_scanner",
+  "query": "",
+  "body": {
+   "endpoint": "http://127.0.0.1:9/graphql"
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "graphql_scan_results": {
+    "endpoint": "http://127.0.0.1:9/graphql",
+    "recommendations": [
+     "Disable introspection in production",
+     "Implement query depth limiting",
+     "Add rate limiting for batch queries",
+     "Implement query complexity analysis",
+     "Add authentication for sensitive operations"
+    ],
+    "tests_performed": [
+     "introspection_query",
+     "query_depth_analysis",
+     "batch_query_testing"
+    ],
+    "vulnerabilities": [
+     {
+      "description": "No query depth limiting detected (tested depth: 10)",
+      "severity": "HIGH",
+      "type": "no_query_depth_limit"
+     }
+    ]
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "no_introspection",
+  "method": "POST",
+  "route": "/api/tools/graphql_scanner",
+  "query": "",
+  "body": {
+   "endpoint": "http://127.0.0.1:9/graphql",
+   "introspection": false
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "graphql_scan_results": {
+    "endpoint": "http://127.0.0.1:9/graphql",
+    "recommendations": [
+     "Disable introspection in production",
+     "Implement query depth limiting",
+     "Add rate limiting for batch queries",
+     "Implement query complexity analysis",
+     "Add authentication for sensitive operations"
+    ],
+    "tests_performed": [
+     "query_depth_analysis",
+     "batch_query_testing"
+    ],
+    "vulnerabilities": [
+     {
+      "description": "No query depth limiting detected (tested depth: 10)",
+      "severity": "HIGH",
+      "type": "no_query_depth_limit"
+     }
+    ]
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "depth_zero",
+  "method": "POST",
+  "route": "/api/tools/graphql_scanner",
+  "query": "",
+  "body": {
+   "endpoint": "http://127.0.0.1:9/graphql",
+   "query_depth": 0
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "graphql_scan_results": {
+    "endpoint": "http://127.0.0.1:9/graphql",
+    "recommendations": [
+     "Disable introspection in production",
+     "Implement query depth limiting",
+     "Add rate limiting for batch queries",
+     "Implement query complexity analysis",
+     "Add authentication for sensitive operations"
+    ],
+    "tests_performed": [
+     "introspection_query",
+     "query_depth_analysis",
+     "batch_query_testing"
+    ],
+    "vulnerabilities": [
+     {
+      "description": "No query depth limiting detected (tested depth: 0)",
+      "severity": "HIGH",
+      "type": "no_query_depth_limit"
+     }
+    ]
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "depth_string",
+  "method": "POST",
+  "route": "/api/tools/graphql_scanner",
+  "query": "",
+  "body": {
+   "endpoint": "http://127.0.0.1:9/graphql",
+   "query_depth": "5"
+  },
+  "ignore": [],
+  "status": 500,
+  "response": {
+   "error": "Server error: can't multiply sequence by non-int of type 'str'"
+  }
+ },
+ {
+  "name": "endpoint_number",
+  "method": "POST",
+  "route": "/api/tools/graphql_scanner",
+  "query": "",
+  "body": {
+   "endpoint": 5
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "graphql_scan_results": {
+    "endpoint": 5,
+    "recommendations": [
+     "Disable introspection in production",
+     "Implement query depth limiting",
+     "Add rate limiting for batch queries",
+     "Implement query complexity analysis",
+     "Add authentication for sensitive operations"
+    ],
+    "tests_performed": [
+     "introspection_query",
+     "query_depth_analysis",
+     "batch_query_testing"
+    ],
+    "vulnerabilities": [
+     {
+      "description": "No query depth limiting detected (tested depth: 10)",
+      "severity": "HIGH",
+      "type": "no_query_depth_limit"
+     }
+    ]
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "empty",
+  "method": "POST",
+  "route": "/api/tools/jwt_analyzer",
+  "query": "",
+  "body": {},
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "JWT token parameter is required"
+  }
+ },
+ {
+  "name": "hs256_no_exp",
+  "method": "POST",
+  "route": "/api/tools/jwt_analyzer",
+  "query": "",
+  "body": {
+   "jwt_token": "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAiMSJ9.sig"
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "jwt_analysis_results": {
+    "attack_vectors": [
+     "hmac_key_confusion"
+    ],
+    "token": "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiO...",
+    "token_info": {
+     "algorithm": "HS256",
+     "header": {
+      "alg": "HS256",
+      "typ": "JWT"
+     },
+     "payload": {
+      "sub": "1"
+     }
+    },
+    "vulnerabilities": [
+     {
+      "description": "HMAC algorithm detected - vulnerable to key confusion attacks",
+      "severity": "MEDIUM",
+      "type": "hmac_algorithm"
+     },
+     {
+      "description": "JWT token has no expiration time",
+      "severity": "HIGH",
+      "type": "no_expiration"
+     }
+    ]
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "hs256_with_exp",
+  "method": "POST",
+  "route": "/api/tools/jwt_analyzer",
+  "query": "",
+  "body": {
+   "jwt_token": "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAiMSIsICJleHAiOiA5OTk5OTk5OTk5fQ.sig"
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "jwt_analysis_results": {
+    "attack_vectors": [
+     "hmac_key_confusion"
+    ],
+    "token": "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiO...",
+    "token_info": {
+     "algorithm": "HS256",
+     "header": {
+      "alg": "HS256",
+      "typ": "JWT"
+     },
+     "payload": {
+      "exp": 9999999999,
+      "sub": "1"
+     }
+    },
+    "vulnerabilities": [
+     {
+      "description": "HMAC algorithm detected - vulnerable to key confusion attacks",
+      "severity": "MEDIUM",
+      "type": "hmac_algorithm"
+     }
+    ]
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "none_algorithm",
+  "method": "POST",
+  "route": "/api/tools/jwt_analyzer",
+  "query": "",
+  "body": {
+   "jwt_token": "eyJhbGciOiAibm9uZSIsICJ0eXAiOiAiSldUIn0.eyJzdWIiOiAiMSJ9."
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "jwt_analysis_results": {
+    "attack_vectors": [],
+    "token": "eyJhbGciOiAibm9uZSIsICJ0eXAiOiAiSldUIn0.eyJzdWIiOi...",
+    "token_info": {
+     "algorithm": "none",
+     "header": {
+      "alg": "none",
+      "typ": "JWT"
+     },
+     "payload": {
+      "sub": "1"
+     }
+    },
+    "vulnerabilities": [
+     {
+      "description": "JWT uses 'none' algorithm - no signature verification",
+      "severity": "CRITICAL",
+      "type": "none_algorithm"
+     },
+     {
+      "description": "JWT token has no expiration time",
+      "severity": "HIGH",
+      "type": "no_expiration"
+     }
+    ]
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "none_with_target",
+  "method": "POST",
+  "route": "/api/tools/jwt_analyzer",
+  "query": "",
+  "body": {
+   "jwt_token": "eyJhbGciOiAibm9uZSIsICJ0eXAiOiAiSldUIn0.eyJzdWIiOiAiMSJ9.",
+   "target_url": "http://127.0.0.1:9/me"
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "jwt_analysis_results": {
+    "attack_vectors": [],
+    "token": "eyJhbGciOiAibm9uZSIsICJ0eXAiOiAiSldUIn0.eyJzdWIiOi...",
+    "token_info": {
+     "algorithm": "none",
+     "header": {
+      "alg": "none",
+      "typ": "JWT"
+     },
+     "payload": {
+      "sub": "1"
+     }
+    },
+    "vulnerabilities": [
+     {
+      "description": "JWT uses 'none' algorithm - no signature verification",
+      "severity": "CRITICAL",
+      "type": "none_algorithm"
+     },
+     {
+      "description": "JWT token has no expiration time",
+      "severity": "HIGH",
+      "type": "no_expiration"
+     }
+    ]
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "malformed",
+  "method": "POST",
+  "route": "/api/tools/jwt_analyzer",
+  "query": "",
+  "body": {
+   "jwt_token": "abc"
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "jwt_analysis_results": {
+    "attack_vectors": [],
+    "token": "abc",
+    "token_info": {},
+    "vulnerabilities": []
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "two_parts",
+  "method": "POST",
+  "route": "/api/tools/jwt_analyzer",
+  "query": "",
+  "body": {
+   "jwt_token": "a.b"
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "jwt_analysis_results": {
+    "attack_vectors": [],
+    "token": "a.b",
+    "token_info": {},
+    "vulnerabilities": [
+     {
+      "description": "Token decoding failed: Invalid base64-encoded string: number of data characters (1) cannot be 1 more than a multiple of 4",
+      "severity": "HIGH",
+      "type": "malformed_token"
+     }
+    ]
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "token_is_a_number",
+  "method": "POST",
+  "route": "/api/tools/jwt_analyzer",
+  "query": "",
+  "body": {
+   "jwt_token": 5
+  },
+  "ignore": [],
+  "status": 500,
+  "response": {
+   "error": "Server error: object of type 'int' has no len()"
+  }
+ },
+ {
+  "name": "empty",
+  "method": "POST",
+  "route": "/api/tools/api_schema_analyzer",
+  "query": "",
+  "body": {},
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "Schema URL parameter is required"
+  }
+ },
+ {
+  "name": "url_stub_output",
+  "method": "POST",
+  "route": "/api/tools/api_schema_analyzer",
+  "query": "",
+  "body": {
+   "schema_url": "http://127.0.0.1:9/openapi.json"
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "schema_analysis_results": {
+    "endpoints_found": [],
+    "recommendations": [],
+    "schema_type": "openapi",
+    "schema_url": "http://127.0.0.1:9/openapi.json",
+    "security_issues": [
+     {
+      "description": "Schema is not valid JSON",
+      "endpoint": "schema",
+      "issue": "invalid_json",
+      "severity": "HIGH"
+     }
+    ]
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "graphql_type",
+  "method": "POST",
+  "route": "/api/tools/api_schema_analyzer",
+  "query": "",
+  "body": {
+   "schema_url": "http://127.0.0.1:9/schema",
+   "schema_type": "graphql"
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "schema_analysis_results": {
+    "endpoints_found": [],
+    "recommendations": [],
+    "schema_type": "graphql",
+    "schema_url": "http://127.0.0.1:9/schema",
+    "security_issues": [
+     {
+      "description": "Schema is not valid JSON",
+      "endpoint": "schema",
+      "issue": "invalid_json",
+      "severity": "HIGH"
+     }
+    ]
+   },
+   "success": true
+  }
+ },
+ {
+  "name": "url_is_a_number",
+  "method": "POST",
+  "route": "/api/tools/api_schema_analyzer",
+  "query": "",
+  "body": {
+   "schema_url": 5
+  },
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "schema_analysis_results": {
+    "endpoints_found": [],
+    "recommendations": [],
+    "schema_type": "openapi",
+    "schema_url": 5,
+    "security_issues": [
+     {
+      "description": "Schema is not valid JSON",
+      "endpoint": "schema",
+      "issue": "invalid_json",
+      "severity": "HIGH"
+     }
+    ]
+   },
+   "success": true
+  }
+ }
+]

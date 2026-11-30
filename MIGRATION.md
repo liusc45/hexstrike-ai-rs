@@ -8,8 +8,8 @@ The reason is practical. The Python server hung in use. The process stopped answ
 
 | Piece | Status |
 |---|---|
-| 75 of 90 `/api/tools/*` routes | They run. The command comes from `tools/tools.json`, compiled from the Python handlers by `tools/extract_tools.py`. |
-| 15 tool routes | 501. They write a temp script, build a list, or run in-process: angr, api_fuzzer, api_schema_analyzer, browser-agent, burpsuite-alternative, enum4linux-ng, gdb, gdb-peda, graphql_scanner, http-framework, jwt_analyzer, metasploit, pacu, pwntools, radare2. |
+| 78 of 90 `/api/tools/*` routes | They run. 75 come from `tools/tools.json`, compiled from the Python handlers by `tools/extract_tools.py`. `graphql_scanner`, `jwt_analyzer` and `api_schema_analyzer` are written in Rust because each one runs several commands and reads their output, and a generated route runs one. Their answers are pinned to the Python handlers by 18 captured responses. |
+| 12 tool routes | 501. They write a temp script, build a list, or run in-process: angr, api_fuzzer, browser-agent, burpsuite-alternative, enum4linux-ng, gdb, gdb-peda, http-framework, metasploit, pacu, pwntools, radare2. |
 | `/api/visual`, `/api/intelligence`, `/api/bugbounty`, `/api/ai`, `/api/vuln-intel` | 501. In Python these were in-process logic, not a CLI. |
 | `/api/python/*` | 403. Arbitrary Python execution was not ported. |
 | `/api/command` | 403 unless `--allow-shell`. |
@@ -25,7 +25,7 @@ Every route of `hexstrike_server.py` and what this binary answers for it today. 
 
 <!-- parity:start -->
 
-156 routes. 91 ported, 39 501, 23 404: not routed, 2 403: removed, 1 403: off without --allow-shell.
+156 routes. 94 ported, 36 501, 23 404: not routed, 2 403: removed, 1 403: off without --allow-shell.
 
 | Route | Methods | Handler | Python line | State |
 |---|---|---|---|---|
@@ -145,9 +145,9 @@ Every route of `hexstrike_server.py` and what this binary answers for it today. 
 | `/api/ai/generate_payload` | POST | `ai_generate_payload` | 14750 | 501 |
 | `/api/ai/test_payload` | POST | `ai_test_payload` | 14780 | 501 |
 | `/api/tools/api_fuzzer` | POST | `api_fuzzer` | 14842 | 501 |
-| `/api/tools/graphql_scanner` | POST | `graphql_scanner` | 14899 | 501 |
-| `/api/tools/jwt_analyzer` | POST | `jwt_analyzer` | 15006 | 501 |
-| `/api/tools/api_schema_analyzer` | POST | `api_schema_analyzer` | 15124 | 501 |
+| `/api/tools/graphql_scanner` | POST | `graphql_scanner` | 14899 | ported |
+| `/api/tools/jwt_analyzer` | POST | `jwt_analyzer` | 15006 | ported |
+| `/api/tools/api_schema_analyzer` | POST | `api_schema_analyzer` | 15124 | ported |
 | `/api/tools/volatility3` | POST | `volatility3` | 15236 | ported |
 | `/api/tools/foremost` | POST | `foremost` | 15276 | ported |
 | `/api/tools/steghide` | POST | `steghide` | 15316 | ported |
@@ -224,6 +224,7 @@ Every place this binary does not answer what `hexstrike_server.py` answers. What
 | 20 | Malformed quoting | Python runs it in a shell. | 400. | Same as 10. | A/B class "malformed quoting" |
 | 21 | Stale `recovery_info` | The cache keeps it from an earlier call. | Not kept. | A cache must not leak one call's metadata into another. | A/B class "stale recovery_info" |
 | 22 | MCP client | As upstream. | Same tool names, paths, and bodies. It gained `--lazy` and `--health-timeout`, accepts only `http` and `https`, and does not follow redirects. | The handshake on a slow machine. | `python3 -m py_compile` |
+| 24 | `graphql_scanner`, `jwt_analyzer`, `api_schema_analyzer` | Build `curl` commands and run them through the shell. | The same commands as an argument vector, so shell syntax in a parameter answers 400. Some 500 texts of the JSON parser cover the common CPython messages only. | Same as 10. | `tests/inspect.rs`, 18 responses captured from the Python handlers |
 | 23 | Install | `requirements.txt`. | `uv`. `uv sync` installs `mcp` and `requests` from `uv.lock`. The old server's import-time packages are the `server` dependency group, not installed by default. `angr` and `pwntools` are not in it. | The client needs two packages. | `uv lock` |
 
 ## Plan from here
@@ -242,7 +243,7 @@ The goal is 1:1 parity with `hexstrike_server.py`: same paths, methods, bodies, 
 
 - Branch coverage. It is not measured against the 95% target.
 - PGO. It is not measured. The release profile uses thin LTO.
-- Parity is not total. The parity table is the source of truth. Today 39 routes answer 501 (the 15 tool routes that the extractor cannot compile yet, and 24 in-process routes) and 23 are not routed at all (`/api/ctf/*`, `/api/process/*`, and five `/api/error-handling` routes). The MCP tools that call them return the HTTP error.
+- Parity is not total. The parity table is the source of truth. Today 36 routes answer 501 (12 tool routes that the extractor cannot compile yet, and 24 in-process routes) and 23 are not routed at all (`/api/ctf/*`, `/api/process/*`, and five `/api/error-handling` routes). The MCP tools that call them return the HTTP error.
 - Cutover. On this machine the launchd job on port 8888 is still Python. The MCP client can point at this binary on another loopback port first. The launchd job changes only after that is approved.
 - No published release. `install.sh` and the ghcr.io image have nothing to download yet.
 - A race remains between the path check and the file write. A caller who can write files through this API can also launch commands, so the race was left open.

@@ -1,5 +1,7 @@
 mod command;
 mod files;
+pub mod inspect;
+mod inspect_logic;
 mod processes;
 mod system;
 mod tools;

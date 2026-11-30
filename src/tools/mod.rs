@@ -8,6 +8,7 @@ pub use spec::Spec;
 
 pub const TOOLS_JSON: &str = include_str!("../../tools/tools.json");
 pub const ROUTES_JSON: &str = include_str!("../../tools/routes.json");
+pub const IN_PROCESS: &[&str] = &["graphql_scanner", "jwt_analyzer", "api_schema_analyzer"];
 
 pub struct Registry {
     specs: HashMap<String, Spec>,
@@ -33,7 +34,11 @@ impl Registry {
     }
 
     pub fn counts(&self) -> (usize, usize) {
-        let manual = self.specs.values().filter(|spec| spec.manual).count();
+        let manual = self
+            .specs
+            .values()
+            .filter(|spec| spec.manual && !IN_PROCESS.contains(&spec.route.as_str()))
+            .count();
         (self.specs.len() - manual, manual)
     }
 }
