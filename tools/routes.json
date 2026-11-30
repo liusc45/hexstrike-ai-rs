@@ -1,0 +1,1406 @@
+[
+ {
+  "path": "/health",
+  "methods": [
+   "GET"
+  ],
+  "handler": "health_check",
+  "line": 9024,
+  "lines": 112
+ },
+ {
+  "path": "/api/command",
+  "methods": [
+   "POST"
+  ],
+  "handler": "generic_command",
+  "line": 9138,
+  "lines": 21
+ },
+ {
+  "path": "/api/files/create",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_file",
+  "line": 9163,
+  "lines": 16
+ },
+ {
+  "path": "/api/files/modify",
+  "methods": [
+   "POST"
+  ],
+  "handler": "modify_file",
+  "line": 9181,
+  "lines": 16
+ },
+ {
+  "path": "/api/files/delete",
+  "methods": [
+   "DELETE"
+  ],
+  "handler": "delete_file",
+  "line": 9199,
+  "lines": 14
+ },
+ {
+  "path": "/api/files/list",
+  "methods": [
+   "GET"
+  ],
+  "handler": "list_files",
+  "line": 9215,
+  "lines": 9
+ },
+ {
+  "path": "/api/payloads/generate",
+  "methods": [
+   "POST"
+  ],
+  "handler": "generate_payload",
+  "line": 9227,
+  "lines": 39
+ },
+ {
+  "path": "/api/cache/stats",
+  "methods": [
+   "GET"
+  ],
+  "handler": "cache_stats",
+  "line": 9269,
+  "lines": 3
+ },
+ {
+  "path": "/api/cache/clear",
+  "methods": [
+   "POST"
+  ],
+  "handler": "clear_cache",
+  "line": 9274,
+  "lines": 6
+ },
+ {
+  "path": "/api/telemetry",
+  "methods": [
+   "GET"
+  ],
+  "handler": "get_telemetry",
+  "line": 9283,
+  "lines": 3
+ },
+ {
+  "path": "/api/processes/list",
+  "methods": [
+   "GET"
+  ],
+  "handler": "list_processes",
+  "line": 9292,
+  "lines": 24
+ },
+ {
+  "path": "/api/processes/status/<int:pid>",
+  "methods": [
+   "GET"
+  ],
+  "handler": "get_process_status",
+  "line": 9318,
+  "lines": 29
+ },
+ {
+  "path": "/api/processes/terminate/<int:pid>",
+  "methods": [
+   "POST"
+  ],
+  "handler": "terminate_process",
+  "line": 9349,
+  "lines": 20
+ },
+ {
+  "path": "/api/processes/pause/<int:pid>",
+  "methods": [
+   "POST"
+  ],
+  "handler": "pause_process",
+  "line": 9371,
+  "lines": 20
+ },
+ {
+  "path": "/api/processes/resume/<int:pid>",
+  "methods": [
+   "POST"
+  ],
+  "handler": "resume_process",
+  "line": 9393,
+  "lines": 20
+ },
+ {
+  "path": "/api/processes/dashboard",
+  "methods": [
+   "GET"
+  ],
+  "handler": "process_dashboard",
+  "line": 9415,
+  "lines": 51
+ },
+ {
+  "path": "/api/visual/vulnerability-card",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_vulnerability_card",
+  "line": 9468,
+  "lines": 19
+ },
+ {
+  "path": "/api/visual/summary-report",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_summary_report",
+  "line": 9489,
+  "lines": 20
+ },
+ {
+  "path": "/api/visual/tool-output",
+  "methods": [
+   "POST"
+  ],
+  "handler": "format_tool_output",
+  "line": 9511,
+  "lines": 23
+ },
+ {
+  "path": "/api/intelligence/analyze-target",
+  "methods": [
+   "POST"
+  ],
+  "handler": "analyze_target",
+  "line": 9540,
+  "lines": 25
+ },
+ {
+  "path": "/api/intelligence/select-tools",
+  "methods": [
+   "POST"
+  ],
+  "handler": "select_optimal_tools",
+  "line": 9567,
+  "lines": 33
+ },
+ {
+  "path": "/api/intelligence/optimize-parameters",
+  "methods": [
+   "POST"
+  ],
+  "handler": "optimize_tool_parameters",
+  "line": 9602,
+  "lines": 34
+ },
+ {
+  "path": "/api/intelligence/create-attack-chain",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_attack_chain",
+  "line": 9638,
+  "lines": 33
+ },
+ {
+  "path": "/api/intelligence/smart-scan",
+  "methods": [
+   "POST"
+  ],
+  "handler": "intelligent_smart_scan",
+  "line": 9673,
+  "lines": 150
+ },
+ {
+  "path": "/api/intelligence/technology-detection",
+  "methods": [
+   "POST"
+  ],
+  "handler": "detect_technologies",
+  "line": 10042,
+  "lines": 51
+ },
+ {
+  "path": "/api/bugbounty/reconnaissance-workflow",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_reconnaissance_workflow",
+  "line": 10099,
+  "lines": 36
+ },
+ {
+  "path": "/api/bugbounty/vulnerability-hunting-workflow",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_vulnerability_hunting_workflow",
+  "line": 10137,
+  "lines": 34
+ },
+ {
+  "path": "/api/bugbounty/business-logic-workflow",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_business_logic_workflow",
+  "line": 10173,
+  "lines": 29
+ },
+ {
+  "path": "/api/bugbounty/osint-workflow",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_osint_workflow",
+  "line": 10204,
+  "lines": 28
+ },
+ {
+  "path": "/api/bugbounty/file-upload-testing",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_file_upload_testing",
+  "line": 10234,
+  "lines": 29
+ },
+ {
+  "path": "/api/bugbounty/comprehensive-assessment",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_comprehensive_bugbounty_assessment",
+  "line": 10265,
+  "lines": 57
+ },
+ {
+  "path": "/api/tools/nmap",
+  "methods": [
+   "POST"
+  ],
+  "handler": "nmap",
+  "line": 10328,
+  "lines": 48
+ },
+ {
+  "path": "/api/tools/gobuster",
+  "methods": [
+   "POST"
+  ],
+  "handler": "gobuster",
+  "line": 10378,
+  "lines": 50
+ },
+ {
+  "path": "/api/tools/nuclei",
+  "methods": [
+   "POST"
+  ],
+  "handler": "nuclei",
+  "line": 10430,
+  "lines": 54
+ },
+ {
+  "path": "/api/tools/prowler",
+  "methods": [
+   "POST"
+  ],
+  "handler": "prowler",
+  "line": 10490,
+  "lines": 42
+ },
+ {
+  "path": "/api/tools/trivy",
+  "methods": [
+   "POST"
+  ],
+  "handler": "trivy",
+  "line": 10534,
+  "lines": 42
+ },
+ {
+  "path": "/api/tools/scout-suite",
+  "methods": [
+   "POST"
+  ],
+  "handler": "scout_suite",
+  "line": 10582,
+  "lines": 38
+ },
+ {
+  "path": "/api/tools/cloudmapper",
+  "methods": [
+   "POST"
+  ],
+  "handler": "cloudmapper",
+  "line": 10622,
+  "lines": 31
+ },
+ {
+  "path": "/api/tools/pacu",
+  "methods": [
+   "POST"
+  ],
+  "handler": "pacu",
+  "line": 10655,
+  "lines": 50
+ },
+ {
+  "path": "/api/tools/kube-hunter",
+  "methods": [
+   "POST"
+  ],
+  "handler": "kube_hunter",
+  "line": 10707,
+  "lines": 42
+ },
+ {
+  "path": "/api/tools/kube-bench",
+  "methods": [
+   "POST"
+  ],
+  "handler": "kube_bench",
+  "line": 10751,
+  "lines": 34
+ },
+ {
+  "path": "/api/tools/docker-bench-security",
+  "methods": [
+   "POST"
+  ],
+  "handler": "docker_bench_security",
+  "line": 10787,
+  "lines": 31
+ },
+ {
+  "path": "/api/tools/clair",
+  "methods": [
+   "POST"
+  ],
+  "handler": "clair",
+  "line": 10820,
+  "lines": 32
+ },
+ {
+  "path": "/api/tools/falco",
+  "methods": [
+   "POST"
+  ],
+  "handler": "falco",
+  "line": 10854,
+  "lines": 31
+ },
+ {
+  "path": "/api/tools/checkov",
+  "methods": [
+   "POST"
+  ],
+  "handler": "checkov",
+  "line": 10887,
+  "lines": 35
+ },
+ {
+  "path": "/api/tools/terrascan",
+  "methods": [
+   "POST"
+  ],
+  "handler": "terrascan",
+  "line": 10924,
+  "lines": 32
+ },
+ {
+  "path": "/api/tools/dirb",
+  "methods": [
+   "POST"
+  ],
+  "handler": "dirb",
+  "line": 10958,
+  "lines": 28
+ },
+ {
+  "path": "/api/tools/nikto",
+  "methods": [
+   "POST"
+  ],
+  "handler": "nikto",
+  "line": 10988,
+  "lines": 27
+ },
+ {
+  "path": "/api/tools/sqlmap",
+  "methods": [
+   "POST"
+  ],
+  "handler": "sqlmap",
+  "line": 11017,
+  "lines": 31
+ },
+ {
+  "path": "/api/tools/metasploit",
+  "methods": [
+   "POST"
+  ],
+  "handler": "metasploit",
+  "line": 11050,
+  "lines": 42
+ },
+ {
+  "path": "/api/tools/hydra",
+  "methods": [
+   "POST"
+  ],
+  "handler": "hydra",
+  "line": 11094,
+  "lines": 50
+ },
+ {
+  "path": "/api/tools/john",
+  "methods": [
+   "POST"
+  ],
+  "handler": "john",
+  "line": 11146,
+  "lines": 37
+ },
+ {
+  "path": "/api/tools/wpscan",
+  "methods": [
+   "POST"
+  ],
+  "handler": "wpscan",
+  "line": 11185,
+  "lines": 27
+ },
+ {
+  "path": "/api/tools/enum4linux",
+  "methods": [
+   "POST"
+  ],
+  "handler": "enum4linux",
+  "line": 11214,
+  "lines": 24
+ },
+ {
+  "path": "/api/tools/ffuf",
+  "methods": [
+   "POST"
+  ],
+  "handler": "ffuf",
+  "line": 11240,
+  "lines": 41
+ },
+ {
+  "path": "/api/tools/netexec",
+  "methods": [
+   "POST"
+  ],
+  "handler": "netexec",
+  "line": 11283,
+  "lines": 44
+ },
+ {
+  "path": "/api/tools/amass",
+  "methods": [
+   "POST"
+  ],
+  "handler": "amass",
+  "line": 11329,
+  "lines": 33
+ },
+ {
+  "path": "/api/tools/hashcat",
+  "methods": [
+   "POST"
+  ],
+  "handler": "hashcat",
+  "line": 11364,
+  "lines": 42
+ },
+ {
+  "path": "/api/tools/subfinder",
+  "methods": [
+   "POST"
+  ],
+  "handler": "subfinder",
+  "line": 11408,
+  "lines": 35
+ },
+ {
+  "path": "/api/tools/smbmap",
+  "methods": [
+   "POST"
+  ],
+  "handler": "smbmap",
+  "line": 11445,
+  "lines": 39
+ },
+ {
+  "path": "/api/tools/rustscan",
+  "methods": [
+   "POST"
+  ],
+  "handler": "rustscan",
+  "line": 11490,
+  "lines": 34
+ },
+ {
+  "path": "/api/tools/masscan",
+  "methods": [
+   "POST"
+  ],
+  "handler": "masscan",
+  "line": 11526,
+  "lines": 41
+ },
+ {
+  "path": "/api/tools/nmap-advanced",
+  "methods": [
+   "POST"
+  ],
+  "handler": "nmap_advanced",
+  "line": 11569,
+  "lines": 53
+ },
+ {
+  "path": "/api/tools/autorecon",
+  "methods": [
+   "POST"
+  ],
+  "handler": "autorecon",
+  "line": 11624,
+  "lines": 34
+ },
+ {
+  "path": "/api/tools/enum4linux-ng",
+  "methods": [
+   "POST"
+  ],
+  "handler": "enum4linux_ng",
+  "line": 11660,
+  "lines": 53
+ },
+ {
+  "path": "/api/tools/rpcclient",
+  "methods": [
+   "POST"
+  ],
+  "handler": "rpcclient",
+  "line": 11715,
+  "lines": 42
+ },
+ {
+  "path": "/api/tools/nbtscan",
+  "methods": [
+   "POST"
+  ],
+  "handler": "nbtscan",
+  "line": 11759,
+  "lines": 30
+ },
+ {
+  "path": "/api/tools/arp-scan",
+  "methods": [
+   "POST"
+  ],
+  "handler": "arp_scan",
+  "line": 11791,
+  "lines": 35
+ },
+ {
+  "path": "/api/tools/responder",
+  "methods": [
+   "POST"
+  ],
+  "handler": "responder",
+  "line": 11828,
+  "lines": 40
+ },
+ {
+  "path": "/api/tools/volatility",
+  "methods": [
+   "POST"
+  ],
+  "handler": "volatility",
+  "line": 11870,
+  "lines": 40
+ },
+ {
+  "path": "/api/tools/msfvenom",
+  "methods": [
+   "POST"
+  ],
+  "handler": "msfvenom",
+  "line": 11912,
+  "lines": 43
+ },
+ {
+  "path": "/api/tools/gdb",
+  "methods": [
+   "POST"
+  ],
+  "handler": "gdb",
+  "line": 11961,
+  "lines": 47
+ },
+ {
+  "path": "/api/tools/radare2",
+  "methods": [
+   "POST"
+  ],
+  "handler": "radare2",
+  "line": 12010,
+  "lines": 41
+ },
+ {
+  "path": "/api/tools/binwalk",
+  "methods": [
+   "POST"
+  ],
+  "handler": "binwalk",
+  "line": 12053,
+  "lines": 33
+ },
+ {
+  "path": "/api/tools/ropgadget",
+  "methods": [
+   "POST"
+  ],
+  "handler": "ropgadget",
+  "line": 12088,
+  "lines": 31
+ },
+ {
+  "path": "/api/tools/checksec",
+  "methods": [
+   "POST"
+  ],
+  "handler": "checksec",
+  "line": 12121,
+  "lines": 23
+ },
+ {
+  "path": "/api/tools/xxd",
+  "methods": [
+   "POST"
+  ],
+  "handler": "xxd",
+  "line": 12146,
+  "lines": 34
+ },
+ {
+  "path": "/api/tools/strings",
+  "methods": [
+   "POST"
+  ],
+  "handler": "strings",
+  "line": 12182,
+  "lines": 30
+ },
+ {
+  "path": "/api/tools/objdump",
+  "methods": [
+   "POST"
+  ],
+  "handler": "objdump",
+  "line": 12214,
+  "lines": 35
+ },
+ {
+  "path": "/api/tools/ghidra",
+  "methods": [
+   "POST"
+  ],
+  "handler": "ghidra",
+  "line": 12255,
+  "lines": 38
+ },
+ {
+  "path": "/api/tools/pwntools",
+  "methods": [
+   "POST"
+  ],
+  "handler": "pwntools",
+  "line": 12295,
+  "lines": 73
+ },
+ {
+  "path": "/api/tools/one-gadget",
+  "methods": [
+   "POST"
+  ],
+  "handler": "one_gadget",
+  "line": 12370,
+  "lines": 24
+ },
+ {
+  "path": "/api/tools/libc-database",
+  "methods": [
+   "POST"
+  ],
+  "handler": "libc_database",
+  "line": 12396,
+  "lines": 39
+ },
+ {
+  "path": "/api/tools/gdb-peda",
+  "methods": [
+   "POST"
+  ],
+  "handler": "gdb_peda",
+  "line": 12437,
+  "lines": 60
+ },
+ {
+  "path": "/api/tools/angr",
+  "methods": [
+   "POST"
+  ],
+  "handler": "angr",
+  "line": 12499,
+  "lines": 89
+ },
+ {
+  "path": "/api/tools/ropper",
+  "methods": [
+   "POST"
+  ],
+  "handler": "ropper",
+  "line": 12590,
+  "lines": 45
+ },
+ {
+  "path": "/api/tools/pwninit",
+  "methods": [
+   "POST"
+  ],
+  "handler": "pwninit",
+  "line": 12637,
+  "lines": 35
+ },
+ {
+  "path": "/api/tools/feroxbuster",
+  "methods": [
+   "POST"
+  ],
+  "handler": "feroxbuster",
+  "line": 12678,
+  "lines": 29
+ },
+ {
+  "path": "/api/tools/dotdotpwn",
+  "methods": [
+   "POST"
+  ],
+  "handler": "dotdotpwn",
+  "line": 12709,
+  "lines": 30
+ },
+ {
+  "path": "/api/tools/xsser",
+  "methods": [
+   "POST"
+  ],
+  "handler": "xsser",
+  "line": 12741,
+  "lines": 31
+ },
+ {
+  "path": "/api/tools/wfuzz",
+  "methods": [
+   "POST"
+  ],
+  "handler": "wfuzz",
+  "line": 12774,
+  "lines": 28
+ },
+ {
+  "path": "/api/tools/dirsearch",
+  "methods": [
+   "POST"
+  ],
+  "handler": "dirsearch",
+  "line": 12808,
+  "lines": 30
+ },
+ {
+  "path": "/api/tools/katana",
+  "methods": [
+   "POST"
+  ],
+  "handler": "katana",
+  "line": 12840,
+  "lines": 36
+ },
+ {
+  "path": "/api/tools/gau",
+  "methods": [
+   "POST"
+  ],
+  "handler": "gau",
+  "line": 12878,
+  "lines": 35
+ },
+ {
+  "path": "/api/tools/waybackurls",
+  "methods": [
+   "POST"
+  ],
+  "handler": "waybackurls",
+  "line": 12915,
+  "lines": 31
+ },
+ {
+  "path": "/api/tools/arjun",
+  "methods": [
+   "POST"
+  ],
+  "handler": "arjun",
+  "line": 12948,
+  "lines": 37
+ },
+ {
+  "path": "/api/tools/paramspider",
+  "methods": [
+   "POST"
+  ],
+  "handler": "paramspider",
+  "line": 12987,
+  "lines": 32
+ },
+ {
+  "path": "/api/tools/x8",
+  "methods": [
+   "POST"
+  ],
+  "handler": "x8",
+  "line": 13021,
+  "lines": 33
+ },
+ {
+  "path": "/api/tools/jaeles",
+  "methods": [
+   "POST"
+  ],
+  "handler": "jaeles",
+  "line": 13056,
+  "lines": 33
+ },
+ {
+  "path": "/api/tools/dalfox",
+  "methods": [
+   "POST"
+  ],
+  "handler": "dalfox",
+  "line": 13091,
+  "lines": 43
+ },
+ {
+  "path": "/api/tools/httpx",
+  "methods": [
+   "POST"
+  ],
+  "handler": "httpx",
+  "line": 13136,
+  "lines": 48
+ },
+ {
+  "path": "/api/tools/anew",
+  "methods": [
+   "POST"
+  ],
+  "handler": "anew",
+  "line": 13186,
+  "lines": 27
+ },
+ {
+  "path": "/api/tools/qsreplace",
+  "methods": [
+   "POST"
+  ],
+  "handler": "qsreplace",
+  "line": 13215,
+  "lines": 24
+ },
+ {
+  "path": "/api/tools/uro",
+  "methods": [
+   "POST"
+  ],
+  "handler": "uro",
+  "line": 13241,
+  "lines": 31
+ },
+ {
+  "path": "/api/tools/http-framework",
+  "methods": [
+   "POST"
+  ],
+  "handler": "http_framework_endpoint",
+  "line": 14040,
+  "lines": 94
+ },
+ {
+  "path": "/api/tools/browser-agent",
+  "methods": [
+   "POST"
+  ],
+  "handler": "browser_agent_endpoint",
+  "line": 14136,
+  "lines": 87
+ },
+ {
+  "path": "/api/tools/burpsuite-alternative",
+  "methods": [
+   "POST"
+  ],
+  "handler": "burpsuite_alternative",
+  "line": 14225,
+  "lines": 92
+ },
+ {
+  "path": "/api/tools/zap",
+  "methods": [
+   "POST"
+  ],
+  "handler": "zap",
+  "line": 14319,
+  "lines": 48
+ },
+ {
+  "path": "/api/tools/wafw00f",
+  "methods": [
+   "POST"
+  ],
+  "handler": "wafw00f",
+  "line": 14369,
+  "lines": 27
+ },
+ {
+  "path": "/api/tools/fierce",
+  "methods": [
+   "POST"
+  ],
+  "handler": "fierce",
+  "line": 14398,
+  "lines": 31
+ },
+ {
+  "path": "/api/tools/dnsenum",
+  "methods": [
+   "POST"
+  ],
+  "handler": "dnsenum",
+  "line": 14431,
+  "lines": 35
+ },
+ {
+  "path": "/api/python/install",
+  "methods": [
+   "POST"
+  ],
+  "handler": "install_python_package",
+  "line": 14469,
+  "lines": 28
+ },
+ {
+  "path": "/api/python/execute",
+  "methods": [
+   "POST"
+  ],
+  "handler": "execute_python_script",
+  "line": 14499,
+  "lines": 36
+ },
+ {
+  "path": "/api/ai/generate_payload",
+  "methods": [
+   "POST"
+  ],
+  "handler": "ai_generate_payload",
+  "line": 14750,
+  "lines": 28
+ },
+ {
+  "path": "/api/ai/test_payload",
+  "methods": [
+   "POST"
+  ],
+  "handler": "ai_test_payload",
+  "line": 14780,
+  "lines": 56
+ },
+ {
+  "path": "/api/tools/api_fuzzer",
+  "methods": [
+   "POST"
+  ],
+  "handler": "api_fuzzer",
+  "line": 14842,
+  "lines": 55
+ },
+ {
+  "path": "/api/tools/graphql_scanner",
+  "methods": [
+   "POST"
+  ],
+  "handler": "graphql_scanner",
+  "line": 14899,
+  "lines": 105
+ },
+ {
+  "path": "/api/tools/jwt_analyzer",
+  "methods": [
+   "POST"
+  ],
+  "handler": "jwt_analyzer",
+  "line": 15006,
+  "lines": 116
+ },
+ {
+  "path": "/api/tools/api_schema_analyzer",
+  "methods": [
+   "POST"
+  ],
+  "handler": "api_schema_analyzer",
+  "line": 15124,
+  "lines": 106
+ },
+ {
+  "path": "/api/tools/volatility3",
+  "methods": [
+   "POST"
+  ],
+  "handler": "volatility3",
+  "line": 15236,
+  "lines": 38
+ },
+ {
+  "path": "/api/tools/foremost",
+  "methods": [
+   "POST"
+  ],
+  "handler": "foremost",
+  "line": 15276,
+  "lines": 38
+ },
+ {
+  "path": "/api/tools/steghide",
+  "methods": [
+   "POST"
+  ],
+  "handler": "steghide",
+  "line": 15316,
+  "lines": 47
+ },
+ {
+  "path": "/api/tools/exiftool",
+  "methods": [
+   "POST"
+  ],
+  "handler": "exiftool",
+  "line": 15365,
+  "lines": 37
+ },
+ {
+  "path": "/api/tools/hashpump",
+  "methods": [
+   "POST"
+  ],
+  "handler": "hashpump",
+  "line": 15404,
+  "lines": 30
+ },
+ {
+  "path": "/api/tools/hakrawler",
+  "methods": [
+   "POST"
+  ],
+  "handler": "hakrawler",
+  "line": 15440,
+  "lines": 51
+ },
+ {
+  "path": "/api/vuln-intel/cve-monitor",
+  "methods": [
+   "POST"
+  ],
+  "handler": "cve_monitor",
+  "line": 15497,
+  "lines": 52
+ },
+ {
+  "path": "/api/vuln-intel/exploit-generate",
+  "methods": [
+   "POST"
+  ],
+  "handler": "exploit_generate",
+  "line": 15551,
+  "lines": 71
+ },
+ {
+  "path": "/api/vuln-intel/attack-chains",
+  "methods": [
+   "POST"
+  ],
+  "handler": "discover_attack_chains",
+  "line": 15624,
+  "lines": 75
+ },
+ {
+  "path": "/api/vuln-intel/threat-feeds",
+  "methods": [
+   "POST"
+  ],
+  "handler": "threat_intelligence_feeds",
+  "line": 15701,
+  "lines": 133
+ },
+ {
+  "path": "/api/vuln-intel/zero-day-research",
+  "methods": [
+   "POST"
+  ],
+  "handler": "zero_day_research",
+  "line": 15836,
+  "lines": 137
+ },
+ {
+  "path": "/api/ai/advanced-payload-generation",
+  "methods": [
+   "POST"
+  ],
+  "handler": "advanced_payload_generation",
+  "line": 15975,
+  "lines": 136
+ },
+ {
+  "path": "/api/ctf/create-challenge-workflow",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_ctf_challenge_workflow",
+  "line": 16117,
+  "lines": 38
+ },
+ {
+  "path": "/api/ctf/auto-solve-challenge",
+  "methods": [
+   "POST"
+  ],
+  "handler": "auto_solve_ctf_challenge",
+  "line": 16157,
+  "lines": 38
+ },
+ {
+  "path": "/api/ctf/team-strategy",
+  "methods": [
+   "POST"
+  ],
+  "handler": "create_ctf_team_strategy",
+  "line": 16197,
+  "lines": 38
+ },
+ {
+  "path": "/api/ctf/suggest-tools",
+  "methods": [
+   "POST"
+  ],
+  "handler": "suggest_ctf_tools",
+  "line": 16237,
+  "lines": 35
+ },
+ {
+  "path": "/api/ctf/cryptography-solver",
+  "methods": [
+   "POST"
+  ],
+  "handler": "ctf_cryptography_solver",
+  "line": 16274,
+  "lines": 96
+ },
+ {
+  "path": "/api/ctf/forensics-analyzer",
+  "methods": [
+   "POST"
+  ],
+  "handler": "ctf_forensics_analyzer",
+  "line": 16372,
+  "lines": 141
+ },
+ {
+  "path": "/api/ctf/binary-analyzer",
+  "methods": [
+   "POST"
+  ],
+  "handler": "ctf_binary_analyzer",
+  "line": 16515,
+  "lines": 174
+ },
+ {
+  "path": "/api/process/execute-async",
+  "methods": [
+   "POST"
+  ],
+  "handler": "execute_command_async",
+  "line": 16695,
+  "lines": 25
+ },
+ {
+  "path": "/api/process/get-task-result/<task_id>",
+  "methods": [
+   "GET"
+  ],
+  "handler": "get_async_task_result",
+  "line": 16722,
+  "lines": 19
+ },
+ {
+  "path": "/api/process/pool-stats",
+  "methods": [
+   "GET"
+  ],
+  "handler": "get_process_pool_stats",
+  "line": 16743,
+  "lines": 15
+ },
+ {
+  "path": "/api/process/cache-stats",
+  "methods": [
+   "GET"
+  ],
+  "handler": "get_cache_stats",
+  "line": 16760,
+  "lines": 15
+ },
+ {
+  "path": "/api/process/clear-cache",
+  "methods": [
+   "POST"
+  ],
+  "handler": "clear_process_cache",
+  "line": 16777,
+  "lines": 15
+ },
+ {
+  "path": "/api/process/resource-usage",
+  "methods": [
+   "GET"
+  ],
+  "handler": "get_resource_usage",
+  "line": 16794,
+  "lines": 17
+ },
+ {
+  "path": "/api/process/performance-dashboard",
+  "methods": [
+   "GET"
+  ],
+  "handler": "get_performance_dashboard",
+  "line": 16813,
+  "lines": 31
+ },
+ {
+  "path": "/api/process/terminate-gracefully/<int:pid>",
+  "methods": [
+   "POST"
+  ],
+  "handler": "terminate_process_gracefully",
+  "line": 16846,
+  "lines": 27
+ },
+ {
+  "path": "/api/process/auto-scaling",
+  "methods": [
+   "POST"
+  ],
+  "handler": "configure_auto_scaling",
+  "line": 16875,
+  "lines": 24
+ },
+ {
+  "path": "/api/process/scale-pool",
+  "methods": [
+   "POST"
+  ],
+  "handler": "manual_scale_pool",
+  "line": 16901,
+  "lines": 42
+ },
+ {
+  "path": "/api/process/health-check",
+  "methods": [
+   "GET"
+  ],
+  "handler": "process_health_check",
+  "line": 16945,
+  "lines": 90
+ },
+ {
+  "path": "/api/error-handling/statistics",
+  "methods": [
+   "GET"
+  ],
+  "handler": "get_error_statistics",
+  "line": 17045,
+  "lines": 12
+ },
+ {
+  "path": "/api/error-handling/test-recovery",
+  "methods": [
+   "POST"
+  ],
+  "handler": "test_error_recovery",
+  "line": 17059,
+  "lines": 44
+ },
+ {
+  "path": "/api/error-handling/fallback-chains",
+  "methods": [
+   "GET"
+  ],
+  "handler": "get_fallback_chains",
+  "line": 17105,
+  "lines": 26
+ },
+ {
+  "path": "/api/error-handling/execute-with-recovery",
+  "methods": [
+   "POST"
+  ],
+  "handler": "execute_with_recovery_endpoint",
+  "line": 17133,
+  "lines": 31
+ },
+ {
+  "path": "/api/error-handling/classify-error",
+  "methods": [
+   "POST"
+  ],
+  "handler": "classify_error_endpoint",
+  "line": 17166,
+  "lines": 30
+ },
+ {
+  "path": "/api/error-handling/parameter-adjustments",
+  "methods": [
+   "POST"
+  ],
+  "handler": "get_parameter_adjustments",
+  "line": 17198,
+  "lines": 31
+ },
+ {
+  "path": "/api/error-handling/alternative-tools",
+  "methods": [
+   "GET"
+  ],
+  "handler": "get_alternative_tools",
+  "line": 17231,
+  "lines": 21
+ }
+]

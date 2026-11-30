@@ -7,6 +7,7 @@ use std::collections::HashMap;
 pub use spec::Spec;
 
 pub const TOOLS_JSON: &str = include_str!("../../tools/tools.json");
+pub const ROUTES_JSON: &str = include_str!("../../tools/routes.json");
 
 pub struct Registry {
     specs: HashMap<String, Spec>,

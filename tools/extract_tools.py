@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SERVER = ROOT / "hexstrike_server.py"
 OUT = ROOT / "tools" / "tools.json"
 GOLDEN = ROOT / "tools" / "golden.json"
+ROUTES = ROOT / "tools" / "routes.json"
 
 EXEC_NAMES = ("execute_command", "execute_command_with_recovery")
 ENVELOPE_KEYS = {"stdout", "stderr", "return_code", "success", "timed_out", "partial_results", "execution_time", "timestamp"}
@@ -320,6 +321,20 @@ def module_consts(tree):
             except Exception:
                 pass
     return consts
+
+
+def all_routes(tree):
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for dec in node.decorator_list:
+            if not (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute) and dec.func.attr == "route"
+                    and dec.args and isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str)):
+                continue
+            methods = [e.value for kw in dec.keywords if kw.arg == "methods" and isinstance(kw.value, (ast.List, ast.Tuple))
+                       for e in kw.value.elts] or ["GET"]
+            yield {"path": dec.args[0].value, "methods": methods, "handler": node.name,
+                   "line": node.lineno, "lines": node.end_lineno - node.lineno + 1}
 
 
 def tool_routes(tree):
@@ -672,9 +687,11 @@ def main():
         specs.append(spec)
     OUT.write_text(json.dumps(specs, indent=1) + "\n")
     GOLDEN.write_text(json.dumps(golden, indent=0) + "\n")
+    routes = sorted(all_routes(tree), key=lambda r: r["line"])
+    ROUTES.write_text(json.dumps(routes, indent=1) + "\n")
     total = len(specs)
-    print(f"routes={total} verified={verified} manual={total - verified} golden_cases={len(golden)} "
-          f"shell={sum(1 for s in specs if not s['manual'] and s['shell'])}")
+    print(f"python_routes={len(routes)} routes={total} verified={verified} manual={total - verified} "
+          f"golden_cases={len(golden)} shell={sum(1 for s in specs if not s['manual'] and s['shell'])}")
     for route, reason in manual:
         print(f"  MANUAL  {route}: {reason[:110]}")
     for route, reason in failures:
