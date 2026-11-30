@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{path::PathBuf, time::Duration};
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -8,6 +8,7 @@ pub struct Config {
     pub files_dir: PathBuf,
     pub search_path: Option<Vec<PathBuf>>,
     pub token: Option<String>,
+    pub command_timeout: Duration,
 }
 
 #[derive(Debug)]
@@ -25,6 +26,7 @@ impl Default for Config {
             files_dir: PathBuf::from("/tmp/hexstrike_files"),
             search_path: None,
             token: None,
+            command_timeout: Duration::from_secs(300),
         }
     }
 }
@@ -52,6 +54,10 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         token: std::env::var("HEXSTRIKE_TOKEN")
             .ok()
             .filter(|value| !value.is_empty()),
+        command_timeout: Duration::from_secs(number(
+            &env("HEXSTRIKE_COMMAND_TIMEOUT", "300"),
+            "HEXSTRIKE_COMMAND_TIMEOUT",
+        )?),
         ..Config::default()
     };
     let mut flags = rest.iter();
@@ -60,6 +66,10 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             "--host" => config.host = value(&mut flags, flag)?.to_string(),
             "--port" => config.port = number(value(&mut flags, flag)?, flag)?,
             "--allow-shell" => config.allow_shell = true,
+            "--timeout" => {
+                config.command_timeout =
+                    Duration::from_secs(number(value(&mut flags, flag)?, flag)?)
+            }
             "--token" => {
                 let text = value(&mut flags, flag)?;
                 config.token = if text.is_empty() {
@@ -71,14 +81,15 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             other => return Err(format!("unknown flag '{other}'")),
         }
     }
-    if !is_loopback(&config.host)
-        && config.token.as_ref().is_none_or(|token| token.is_empty())
-    {
+    if !is_loopback(&config.host) && config.token.as_ref().is_none_or(|token| token.is_empty()) {
         return Err(format!(
             "binding to non-loopback host '{}' requires HEXSTRIKE_TOKEN or --token",
             config.host
         ));
     }
+    config.command_timeout = config
+        .command_timeout
+        .clamp(Duration::from_secs(1), Duration::from_secs(3600));
     Ok(Command::Serve(config))
 }
 
@@ -178,5 +189,17 @@ mod tests {
             panic!()
         };
         assert_eq!(config.token.as_deref(), Some("secret"));
+    }
+
+    #[test]
+    fn command_timeout_comes_from_the_flag_and_is_clamped() {
+        let Command::Serve(config) = parse(&flags(&["--timeout", "900"])).unwrap() else {
+            panic!()
+        };
+        assert_eq!(config.command_timeout, Duration::from_secs(900));
+        let Command::Serve(config) = parse(&flags(&["--timeout", "9000"])).unwrap() else {
+            panic!()
+        };
+        assert_eq!(config.command_timeout, Duration::from_secs(3600));
     }
 }

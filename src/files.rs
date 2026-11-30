@@ -206,7 +206,9 @@ fn requested_size(body: &Value) -> Result<usize, Value> {
     let Some(value) = body.get("size") else {
         return Ok(1024);
     };
-    let Some(size) = value.as_u64().or_else(|| value.as_i64().and_then(|n| u64::try_from(n).ok()))
+    let Some(size) = value
+        .as_u64()
+        .or_else(|| value.as_i64().and_then(|n| u64::try_from(n).ok()))
     else {
         return Err(json!({"error": "Payload size must be an integer"}));
     };

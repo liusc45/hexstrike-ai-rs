@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use axum::{
     Router,
-    extract::{DefaultBodyLimit, Path},
+    extract::{DefaultBodyLimit, Path, Request, State},
+    middleware::{self, Next},
+    response::Response,
     routing::{delete, get, post},
 };
 use serde_json::Value;
@@ -74,7 +76,42 @@ pub fn router(app: Arc<App>) -> Router {
         )
         .fallback(system::not_found)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
+        .layer(middleware::from_fn_with_state(app.clone(), require_token))
         .with_state(app)
+}
+
+async fn require_token(
+    State(app): State<Arc<App>>,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    let Some(token) = app.config.token.as_deref() else {
+        return Ok(next.run(request).await);
+    };
+    if request.uri().path() == "/health" {
+        return Ok(next.run(request).await);
+    }
+    let presented = request
+        .headers()
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "));
+    if presented.is_some_and(|value| constant_eq(value.as_bytes(), token.as_bytes())) {
+        Ok(next.run(request).await)
+    } else {
+        Err(ApiError::new(
+            axum::http::StatusCode::UNAUTHORIZED,
+            "unauthorized",
+        ))
+    }
+}
+
+fn constant_eq(left: &[u8], right: &[u8]) -> bool {
+    let mut diff = left.len() ^ right.len();
+    for (a, b) in left.iter().zip(right.iter()) {
+        diff |= (*a ^ *b) as usize;
+    }
+    diff == 0
 }
 
 fn json_body(body: axum::body::Bytes) -> Result<Value, ApiError> {

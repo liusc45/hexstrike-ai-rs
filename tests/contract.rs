@@ -568,3 +568,47 @@ async fn unported_and_unused_routes_answer_explicitly() {
     let (status, _) = call(app, "GET", "/nowhere", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn a_token_is_checked_on_every_request_except_health() {
+    use axum::body::Body;
+    use axum::http::Request;
+    use hexstrike::routes::router;
+    use tower::ServiceExt;
+
+    let base = test_app();
+    let mut config = base.config.clone();
+    config.token = Some("s3cret".into());
+    let app = Arc::new(hexstrike::App::with_tools(config, "[]"));
+    let open = router(app.clone())
+        .oneshot(
+            Request::builder()
+                .uri("/health")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(open.status(), StatusCode::OK);
+    let denied = router(app.clone())
+        .oneshot(
+            Request::builder()
+                .uri("/api/telemetry")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+    let allowed = router(app)
+        .oneshot(
+            Request::builder()
+                .uri("/api/telemetry")
+                .header("authorization", "Bearer s3cret")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(allowed.status(), StatusCode::OK);
+}

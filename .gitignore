@@ -1,6 +1,7 @@
 /target/
 /.enola/
 __pycache__/
+.venv/
 *.log
 /target-pgo/
 /pgo-data/

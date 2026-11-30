@@ -13,12 +13,12 @@ If port 8888 is taken, pass `--port 8899`.
 
 ```bash
 docker build -t hexstrike-ai-rs .
-docker run --rm -p 127.0.0.1:8888:8888 hexstrike-ai-rs
+docker run --rm -e HEXSTRIKE_TOKEN=change-me -p 127.0.0.1:8888:8888 hexstrike-ai-rs
 ```
 
 The image is Alpine, the process is not root, and `/health` is the healthcheck. It does not include nmap or the other tools. The container command listens on `0.0.0.0` inside the image. Keep the published port on `127.0.0.1`. A non-loopback bind of the binary itself requires `--token` or `HEXSTRIKE_TOKEN`.
 
-The MCP client stays `hexstrike_mcp.py`. Run it with `uv run python hexstrike_mcp.py --server http://127.0.0.1:8888 --lazy`. `uv` installs `mcp` and `requests` only.
+The MCP client stays `hexstrike_mcp.py`. Run `uv sync`, then `uv run python hexstrike_mcp.py --server http://127.0.0.1:8888 --lazy`. That installs `mcp` and `requests` only. The old server's packages are `uv sync --group server`, not the default.
 
 ## What a release will publish
 

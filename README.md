@@ -105,7 +105,16 @@ uv run python hexstrike_mcp.py --server http://127.0.0.1:8888 --lazy
 
 `--lazy` starts the MCP process without waiting on `/health`, so a slow machine does not kill the stdio handshake. `--health-timeout` defaults to 15 seconds. Without `--lazy` the client probes `/health` twice, one second apart, and does not follow redirects.
 
-`uv` installs only `mcp` and `requests`. The Flask, Selenium, angr and pwntools lines in `requirements.txt` belong to the old server, not to this client.
+`uv sync` installs `mcp` and `requests`. There is no `requirements.txt` and no venv to activate. The extractor and the stub comparison are stdlib: `uv run python tools/extract_tools.py`.
+
+The old Python server is still in the tree for comparison. Its import-time packages are the `server` group, not the default install:
+
+```bash
+uv sync --group server
+uv run --group server python hexstrike_server.py
+```
+
+angr and pwntools are not in that group. Those routes answer 501 on this fork.
 
 Claude Desktop, Cursor, or another MCP client:
 
@@ -113,11 +122,16 @@ Claude Desktop, Cursor, or another MCP client:
 {
   "mcpServers": {
     "hexstrike-ai": {
-      "command": "python3",
+      "command": "uv",
       "args": [
-        "/path/to/hexstrike-ai-rs/hexstrike_mcp.py",
+        "run",
+        "--directory",
+        "/path/to/hexstrike-ai-rs",
+        "python",
+        "hexstrike_mcp.py",
         "--server",
-        "http://127.0.0.1:8888"
+        "http://127.0.0.1:8888",
+        "--lazy"
       ],
       "timeout": 300
     }

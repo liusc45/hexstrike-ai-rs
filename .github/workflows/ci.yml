@@ -51,7 +51,7 @@ jobs:
       - name: Test container health and shutdown
         run: |
           set -eu
-          container_id=$(docker run -d -p 127.0.0.1:18888:8888 hexstrike-ai-rs:ci)
+          container_id=$(docker run -d -e HEXSTRIKE_TOKEN=ci -p 127.0.0.1:18888:8888 hexstrike-ai-rs:ci)
           trap 'docker rm -f "$container_id" >/dev/null 2>&1 || true' EXIT
           healthy=false
           for _ in $(seq 1 60); do

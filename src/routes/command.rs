@@ -1,9 +1,7 @@
 use axum::{Json, body::Bytes, extract::State, http::StatusCode};
 use serde_json::{Value, json};
 
-use crate::{
-    DEFAULT_TIMEOUT, Shared, error::ApiError, executor::Spawn, pyfmt::py_truthy, tools::run,
-};
+use crate::{Shared, error::ApiError, executor::Spawn, pyfmt::py_truthy, tools::run};
 
 pub async fn command(
     State(app): State<Shared>,
@@ -31,7 +29,7 @@ pub async fn command(
         &app,
         command,
         Spawn::shell(command).with_path(app.config.search_path.as_deref()),
-        DEFAULT_TIMEOUT,
+        app.config.command_timeout,
         use_cache,
     )
     .await;

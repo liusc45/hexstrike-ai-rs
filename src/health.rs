@@ -224,10 +224,12 @@ pub async fn report(app: &App) -> Value {
             status
                 .entry((*tool).to_string())
                 .or_insert_with(|| json!(path.is_some()));
-            tools_resolved.entry((*tool).to_string()).or_insert_with(|| {
-                path.map(|p| json!(p.to_string_lossy()))
-                    .unwrap_or(Value::Null)
-            });
+            tools_resolved
+                .entry((*tool).to_string())
+                .or_insert_with(|| {
+                    path.map(|p| json!(p.to_string_lossy()))
+                        .unwrap_or(Value::Null)
+                });
         }
     }
     let is_up = |tool: &str| status.get(tool) == Some(&Value::Bool(true));
@@ -298,7 +300,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("hexstrike-alias-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("crackmapexec"), "#!/bin/sh\n").unwrap();
-        std::fs::set_permissions(dir.join("crackmapexec"), fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(dir.join("crackmapexec"), fs::Permissions::from_mode(0o755))
+            .unwrap();
         std::fs::write(dir.join("httpx"), "#!/usr/bin/python3\n").unwrap();
         std::fs::set_permissions(dir.join("httpx"), fs::Permissions::from_mode(0o755)).unwrap();
         let app = App::with_tools(

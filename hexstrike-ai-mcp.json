@@ -1,13 +1,17 @@
 {
   "mcpServers": {
     "hexstrike-ai": {
-      "command": "python3",
+      "command": "uv",
       "args": [
-        "/path/hexstrike_mcp.py",
+        "run",
+        "--directory",
+        "/path/to/hexstrike-ai-rs",
+        "python",
+        "hexstrike_mcp.py",
         "--server",
-        "http://IPADDRESS:8888"
+        "http://127.0.0.1:8888"
       ],
-      "description": "HexStrike AI Rust server. Point --server at hexstrike serve. The MCP client is still hexstrike_mcp.py.",
+      "description": "HexStrike MCP client. Talks to the Rust server. Installs only mcp and requests via uv.",
       "timeout": 300,
       "alwaysAllow": []
     }

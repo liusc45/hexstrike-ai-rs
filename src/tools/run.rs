@@ -7,7 +7,7 @@ use super::{
     spec::Spec,
 };
 use crate::{
-    App, DEFAULT_TIMEOUT, MAX_TIMEOUT, envelope,
+    App, MAX_TIMEOUT, envelope,
     error::ApiError,
     executor::{self, Spawn},
     health::which,
@@ -29,7 +29,9 @@ pub async fn call(app: &App, spec: &Spec, body: &Value) -> Result<(u16, Value), 
             Outcome::Respond((status, body)) => return Ok((status, body)),
             Outcome::Run(rendered, interp) => (rendered, interp),
         };
-    let launched = launch(app, spec, &rendered.command)?;
+    shell_args(spec, body)?;
+    let command = httpx_flag(&rendered.command);
+    let launched = launch(app, spec, &command)?;
     for dir in &rendered.mkdirs {
         std::fs::create_dir_all(dir).map_err(|error| ApiError::internal(&error.to_string()))?;
     }
@@ -39,7 +41,7 @@ pub async fn call(app: &App, spec: &Spec, body: &Value) -> Result<(u16, Value), 
                 app,
                 &rendered.command,
                 spawn,
-                timeout_for(rendered.timeout),
+                timeout_for(app, rendered.timeout),
                 rendered.cache,
             )
             .await
@@ -87,10 +89,43 @@ pub async fn execute(
     value
 }
 
-fn timeout_for(requested: Option<f64>) -> Duration {
-    requested.map_or(DEFAULT_TIMEOUT, |seconds| {
+fn timeout_for(app: &App, requested: Option<f64>) -> Duration {
+    requested.map_or(app.config.command_timeout, |seconds| {
         Duration::from_secs_f64(seconds.clamp(1.0, MAX_TIMEOUT.as_secs_f64()))
     })
+}
+
+fn shell_args(spec: &Spec, body: &Value) -> Result<(), ApiError> {
+    if !spec.shell {
+        return Ok(());
+    }
+    let Some(extra) = body.get("additional_args").and_then(Value::as_str) else {
+        return Ok(());
+    };
+    if extra.is_empty() {
+        return Ok(());
+    }
+    match tokenize::tokenize(extra) {
+        Ok(tokenize::Tokenized::Args(_)) => Ok(()),
+        Ok(tokenize::Tokenized::NeedsShell(found)) => Err(ApiError::bad_request(&format!(
+            "Shell syntax '{found}' is not allowed in additional_args"
+        ))),
+        Err(_) => Err(ApiError::bad_request(
+            "Unbalanced quoting in additional_args",
+        )),
+    }
+}
+
+fn httpx_flag(command: &str) -> String {
+    let Some(rest) = command.strip_prefix("httpx -l ") else {
+        return command.to_string();
+    };
+    let target = rest.split(" -").next().unwrap_or(rest).trim();
+    if target.is_empty() || std::path::Path::new(target).is_file() {
+        command.to_string()
+    } else {
+        command.replacen("httpx -l ", "httpx -u ", 1)
+    }
 }
 
 fn launch(app: &App, spec: &Spec, command: &str) -> Result<Launch, ApiError> {
@@ -122,14 +157,32 @@ fn launch(app: &App, spec: &Spec, command: &str) -> Result<Launch, ApiError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::DEFAULT_TIMEOUT;
 
     #[test]
     fn per_route_timeouts_are_clamped_to_one_second_and_one_hour() {
-        assert_eq!(timeout_for(None), DEFAULT_TIMEOUT);
+        assert_eq!(
+            timeout_for(
+                &App::with_tools(crate::config::Config::default(), "[]"),
+                None
+            ),
+            DEFAULT_TIMEOUT
+        );
+        let app = App::with_tools(crate::config::Config::default(), "[]");
         for requested in [0.0, -5.0, 0.5] {
-            assert_eq!(timeout_for(Some(requested)), Duration::from_secs(1));
+            assert_eq!(timeout_for(&app, Some(requested)), Duration::from_secs(1));
         }
-        assert_eq!(timeout_for(Some(1800.0)), Duration::from_secs(1800));
-        assert_eq!(timeout_for(Some(7200.0)), MAX_TIMEOUT);
+        assert_eq!(timeout_for(&app, Some(1800.0)), Duration::from_secs(1800));
+        assert_eq!(timeout_for(&app, Some(7200.0)), MAX_TIMEOUT);
+        assert_eq!(
+            httpx_flag("httpx -l https://example.com -t 50"),
+            "httpx -u https://example.com -t 50"
+        );
+        let file =
+            std::env::temp_dir().join(format!("hexstrike-httpx-list-{}", std::process::id()));
+        std::fs::write(&file, "a\n").unwrap();
+        let listed = format!("httpx -l {} -t 50", file.display());
+        assert_eq!(httpx_flag(&listed), listed);
+        std::fs::remove_file(file).unwrap();
     }
 }
