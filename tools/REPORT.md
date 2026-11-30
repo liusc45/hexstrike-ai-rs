@@ -1,6 +1,8 @@
 # Tool route compatibility review
 
-The Python source declares 90 distinct tool routes, all POST. Full differential verification covers 0 routes. The automatic and manual totals are undetermined. Six isolated response checks passed across three handlers.
+Historical notes from the extractor, not the current parity result. The current numbers are in [MIGRATION.md](../MIGRATION.md): 75 of 90 routes compile, 1,844 vectors match the original handlers, and a live stub comparison had no unexplained difference.
+
+The Python source declares 90 distinct tool routes, all POST. Six isolated response checks below were the first probe, before that corpus existed.
 
 ## Inventory
 

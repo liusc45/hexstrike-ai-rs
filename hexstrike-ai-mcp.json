@@ -7,7 +7,7 @@
         "--server",
         "http://IPADDRESS:8888"
       ],
-      "description": "HexStrike AI v6.0 - Advanced Cybersecurity Automation Platform. Turn off alwaysAllow if you dont want autonomous execution!",
+      "description": "HexStrike AI Rust server. Point --server at hexstrike serve. The MCP client is still hexstrike_mcp.py.",
       "timeout": 300,
       "alwaysAllow": []
     }
