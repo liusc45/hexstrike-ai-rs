@@ -1,0 +1,375 @@
+[
+ {
+  "name": "initial sample",
+  "method": "GET",
+  "route": "/api/process/resource-usage",
+  "body": {},
+  "ignore": [
+   "cpu_percent",
+   "memory_percent",
+   "memory_available_gb",
+   "disk_percent",
+   "disk_free_gb",
+   "network_bytes_sent",
+   "network_bytes_recv"
+  ]
+ },
+ {
+  "name": "rolling average",
+  "method": "GET",
+  "route": "/api/process/resource-usage",
+  "body": {},
+  "ignore": [
+   "cpu_percent",
+   "memory_percent",
+   "memory_available_gb",
+   "disk_percent",
+   "disk_free_gb",
+   "network_bytes_sent",
+   "network_bytes_recv",
+   "cpu_avg_10",
+   "memory_avg_10"
+  ]
+ },
+ {
+  "name": "idle pool",
+  "method": "GET",
+  "route": "/api/process/pool-stats",
+  "body": {},
+  "ignore": [
+   "cpu_percent",
+   "memory_percent",
+   "memory_available_gb",
+   "disk_percent",
+   "disk_free_gb",
+   "network_bytes_sent",
+   "network_bytes_recv",
+   "cpu_usage",
+   "memory_usage"
+  ]
+ },
+ {
+  "name": "initial cache",
+  "method": "GET",
+  "route": "/api/process/cache-stats",
+  "body": {}
+ },
+ {
+  "name": "clear cache",
+  "method": "POST",
+  "route": "/api/process/clear-cache",
+  "body": {}
+ },
+ {
+  "name": "cache after clear",
+  "method": "GET",
+  "route": "/api/process/cache-stats",
+  "body": {}
+ },
+ {
+  "name": "idle dashboard",
+  "method": "GET",
+  "route": "/api/process/performance-dashboard",
+  "body": {},
+  "ignore": [
+   "cpu_percent",
+   "memory_percent",
+   "memory_available_gb",
+   "disk_percent",
+   "disk_free_gb",
+   "network_bytes_sent",
+   "network_bytes_recv",
+   "cpu_usage",
+   "memory_usage",
+   "cpu_status",
+   "memory_status",
+   "disk_status"
+  ]
+ },
+ {
+  "name": "health at current load",
+  "method": "GET",
+  "route": "/api/process/health-check",
+  "body": {},
+  "ignore": [
+   "cpu_percent",
+   "memory_percent",
+   "memory_available_gb",
+   "disk_percent",
+   "disk_free_gb",
+   "network_bytes_sent",
+   "network_bytes_recv",
+   "cpu_usage",
+   "memory_usage",
+   "overall_status",
+   "health_score",
+   "issues",
+   "recommendations"
+  ]
+ },
+ {
+  "name": "unregistered process",
+  "method": "POST",
+  "route": "/api/process/terminate-gracefully/2147483647",
+  "body": {}
+ },
+ {
+  "name": "unregistered with timeout",
+  "method": "POST",
+  "route": "/api/process/terminate-gracefully/2147483647",
+  "body": {
+   "timeout": 0
+  }
+ },
+ {
+  "name": "invalid request body",
+  "method": "POST",
+  "route": "/api/process/terminate-gracefully/2147483647",
+  "body": [
+   1
+  ]
+ },
+ {
+  "name": "empty request body",
+  "method": "POST",
+  "route": "/api/process/terminate-gracefully/2147483647",
+  "body": null
+ },
+ {
+  "name": "default settings",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {}
+ },
+ {
+  "name": "disable and merge thresholds",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {
+   "enabled": false,
+   "thresholds": {
+    "cpu_high": 75
+   }
+  }
+ },
+ {
+  "name": "null is retained",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {
+   "enabled": null,
+   "thresholds": null
+  }
+ },
+ {
+  "name": "array of pairs",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {
+   "thresholds": [
+    [
+     "cpu_high",
+     85
+    ],
+    [
+     "custom",
+     null
+    ]
+   ]
+  }
+ },
+ {
+  "name": "partial update before failure",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {
+   "thresholds": [
+    [
+     "custom",
+     3
+    ],
+    [
+     "x"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "non-iterable thresholds",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {
+   "thresholds": true
+  }
+ },
+ {
+  "name": "not an object",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": []
+ },
+ {
+  "name": "missing JSON",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": null
+ },
+ {
+  "name": "settings after partial update",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {}
+ },
+ {
+  "name": "missing action",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {}
+ },
+ {
+  "name": "invalid action",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {
+   "action": null
+  }
+ },
+ {
+  "name": "below minimum",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {
+   "action": "down"
+  }
+ },
+ {
+  "name": "exceeds maximum",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {
+   "action": "up",
+   "count": 29
+  }
+ },
+ {
+  "name": "default increment",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {
+   "action": "up"
+  }
+ },
+ {
+  "name": "negative count",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {
+   "action": "up",
+   "count": -2
+  }
+ },
+ {
+  "name": "bool count",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {
+   "action": "up",
+   "count": false
+  }
+ },
+ {
+  "name": "invalid count",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {
+   "action": "up",
+   "count": null
+  }
+ },
+ {
+  "name": "invalid decrement",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {
+   "action": "down",
+   "count": "2"
+  }
+ },
+ {
+  "name": "non-integral count",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {
+   "action": "up",
+   "count": 1.5
+  }
+ },
+ {
+  "name": "not an object",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": []
+ },
+ {
+  "name": "missing JSON",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": null
+ },
+ {
+  "name": "default decrement",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {
+   "action": "down"
+  }
+ },
+ {
+  "name": "non-sequence pair",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {
+   "thresholds": [
+    2
+   ]
+  }
+ },
+ {
+  "name": "unhashable threshold key",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {
+   "thresholds": [
+    [
+     [],
+     1
+    ]
+   ]
+  }
+ },
+ {
+  "name": "mixed threshold key types",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {
+   "thresholds": [
+    [
+     2,
+     1
+    ]
+   ]
+  }
+ },
+ {
+  "name": "mixed thresholds cannot be serialized",
+  "method": "GET",
+  "route": "/api/process/pool-stats",
+  "body": {}
+ },
+ {
+  "name": "mixed thresholds cannot be serialized",
+  "method": "GET",
+  "route": "/api/process/health-check",
+  "body": {}
+ }
+]

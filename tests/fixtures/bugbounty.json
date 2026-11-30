@@ -1,0 +1,516 @@
+[
+ {
+  "name": "business-logic-workflow-empty-object",
+  "method": "POST",
+  "route": "/api/bugbounty/business-logic-workflow",
+  "body": {},
+  "query": "",
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "Domain is required"
+  }
+ },
+ {
+  "name": "business-logic-workflow-missing-domain",
+  "method": "POST",
+  "route": "/api/bugbounty/business-logic-workflow",
+  "body": {
+   "scope": []
+  },
+  "query": "",
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "Domain is required"
+  }
+ },
+ {
+  "name": "business-logic-workflow-default",
+  "method": "POST",
+  "route": "/api/bugbounty/business-logic-workflow",
+  "body": {
+   "domain": "example.invalid"
+  },
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "success": true,
+   "workflow": {
+    "business_logic_tests": [
+     {
+      "category": "Authentication Bypass",
+      "tests": [
+       {
+        "method": "manual",
+        "name": "Password Reset Token Reuse"
+       },
+       {
+        "method": "automated",
+        "name": "JWT Algorithm Confusion",
+        "tool": "jwt_tool"
+       },
+       {
+        "method": "manual",
+        "name": "Session Fixation"
+       },
+       {
+        "method": "manual",
+        "name": "OAuth Flow Manipulation"
+       }
+      ]
+     },
+     {
+      "category": "Authorization Flaws",
+      "tests": [
+       {
+        "method": "automated",
+        "name": "Horizontal Privilege Escalation",
+        "tool": "arjun"
+       },
+       {
+        "method": "manual",
+        "name": "Vertical Privilege Escalation"
+       },
+       {
+        "method": "manual",
+        "name": "Role-based Access Control Bypass"
+       }
+      ]
+     },
+     {
+      "category": "Business Process Manipulation",
+      "tests": [
+       {
+        "method": "automated",
+        "name": "Race Conditions",
+        "tool": "race_the_web"
+       },
+       {
+        "method": "manual",
+        "name": "Price Manipulation"
+       },
+       {
+        "method": "manual",
+        "name": "Quantity Limits Bypass"
+       },
+       {
+        "method": "manual",
+        "name": "Workflow State Manipulation"
+       }
+      ]
+     },
+     {
+      "category": "Input Validation Bypass",
+      "tests": [
+       {
+        "method": "automated",
+        "name": "File Upload Restrictions",
+        "tool": "upload_scanner"
+       },
+       {
+        "method": "manual",
+        "name": "Content-Type Bypass"
+       },
+       {
+        "method": "manual",
+        "name": "Size Limit Bypass"
+       }
+      ]
+     }
+    ],
+    "estimated_time": 480,
+    "manual_testing_required": true,
+    "target": "example.invalid"
+   }
+  }
+ },
+ {
+  "name": "business-logic-workflow-null-domain",
+  "method": "POST",
+  "route": "/api/bugbounty/business-logic-workflow",
+  "body": {
+   "domain": null
+  },
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "success": true,
+   "workflow": {
+    "business_logic_tests": [
+     {
+      "category": "Authentication Bypass",
+      "tests": [
+       {
+        "method": "manual",
+        "name": "Password Reset Token Reuse"
+       },
+       {
+        "method": "automated",
+        "name": "JWT Algorithm Confusion",
+        "tool": "jwt_tool"
+       },
+       {
+        "method": "manual",
+        "name": "Session Fixation"
+       },
+       {
+        "method": "manual",
+        "name": "OAuth Flow Manipulation"
+       }
+      ]
+     },
+     {
+      "category": "Authorization Flaws",
+      "tests": [
+       {
+        "method": "automated",
+        "name": "Horizontal Privilege Escalation",
+        "tool": "arjun"
+       },
+       {
+        "method": "manual",
+        "name": "Vertical Privilege Escalation"
+       },
+       {
+        "method": "manual",
+        "name": "Role-based Access Control Bypass"
+       }
+      ]
+     },
+     {
+      "category": "Business Process Manipulation",
+      "tests": [
+       {
+        "method": "automated",
+        "name": "Race Conditions",
+        "tool": "race_the_web"
+       },
+       {
+        "method": "manual",
+        "name": "Price Manipulation"
+       },
+       {
+        "method": "manual",
+        "name": "Quantity Limits Bypass"
+       },
+       {
+        "method": "manual",
+        "name": "Workflow State Manipulation"
+       }
+      ]
+     },
+     {
+      "category": "Input Validation Bypass",
+      "tests": [
+       {
+        "method": "automated",
+        "name": "File Upload Restrictions",
+        "tool": "upload_scanner"
+       },
+       {
+        "method": "manual",
+        "name": "Content-Type Bypass"
+       },
+       {
+        "method": "manual",
+        "name": "Size Limit Bypass"
+       }
+      ]
+     }
+    ],
+    "estimated_time": 480,
+    "manual_testing_required": true,
+    "target": null
+   }
+  }
+ },
+ {
+  "name": "business-logic-workflow-absent-body",
+  "method": "POST",
+  "route": "/api/bugbounty/business-logic-workflow",
+  "body": null,
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {
+   "error": "Server error: 400 Bad Request: The browser (or proxy) sent a request that this server could not understand."
+  }
+ },
+ {
+  "name": "osint-workflow-empty-object",
+  "method": "POST",
+  "route": "/api/bugbounty/osint-workflow",
+  "body": {},
+  "query": "",
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "Domain is required"
+  }
+ },
+ {
+  "name": "osint-workflow-missing-domain",
+  "method": "POST",
+  "route": "/api/bugbounty/osint-workflow",
+  "body": {
+   "scope": []
+  },
+  "query": "",
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "Domain is required"
+  }
+ },
+ {
+  "name": "osint-workflow-default",
+  "method": "POST",
+  "route": "/api/bugbounty/osint-workflow",
+  "body": {
+   "domain": "example.invalid"
+  },
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "success": true,
+   "workflow": {
+    "estimated_time": 240,
+    "intelligence_types": [
+     "technical",
+     "social",
+     "business",
+     "infrastructure"
+    ],
+    "osint_phases": [
+     {
+      "name": "Domain Intelligence",
+      "tools": [
+       {
+        "params": {
+         "domain": "example.invalid"
+        },
+        "tool": "whois"
+       },
+       {
+        "params": {
+         "domain": "example.invalid"
+        },
+        "tool": "dnsrecon"
+       },
+       {
+        "params": {
+         "domain": "example.invalid"
+        },
+        "tool": "certificate_transparency"
+       }
+      ]
+     },
+     {
+      "name": "Social Media Intelligence",
+      "tools": [
+       {
+        "params": {
+         "username": "target_company"
+        },
+        "tool": "sherlock"
+       },
+       {
+        "params": {
+         "company": "example.invalid"
+        },
+        "tool": "social_mapper"
+       },
+       {
+        "params": {
+         "company": "example.invalid"
+        },
+        "tool": "linkedin_scraper"
+       }
+      ]
+     },
+     {
+      "name": "Email Intelligence",
+      "tools": [
+       {
+        "params": {
+         "domain": "example.invalid"
+        },
+        "tool": "hunter_io"
+       },
+       {
+        "params": {
+         "domain": "example.invalid"
+        },
+        "tool": "haveibeenpwned"
+       },
+       {
+        "params": {
+         "domain": "example.invalid"
+        },
+        "tool": "email_validator"
+       }
+      ]
+     },
+     {
+      "name": "Technology Intelligence",
+      "tools": [
+       {
+        "params": {
+         "domain": "example.invalid"
+        },
+        "tool": "builtwith"
+       },
+       {
+        "params": {
+         "domain": "example.invalid"
+        },
+        "tool": "wappalyzer"
+       },
+       {
+        "params": {
+         "query": "hostname:example.invalid"
+        },
+        "tool": "shodan"
+       }
+      ]
+     }
+    ],
+    "target": "example.invalid"
+   }
+  }
+ },
+ {
+  "name": "osint-workflow-null-domain",
+  "method": "POST",
+  "route": "/api/bugbounty/osint-workflow",
+  "body": {
+   "domain": null
+  },
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {
+   "success": true,
+   "workflow": {
+    "estimated_time": 240,
+    "intelligence_types": [
+     "technical",
+     "social",
+     "business",
+     "infrastructure"
+    ],
+    "osint_phases": [
+     {
+      "name": "Domain Intelligence",
+      "tools": [
+       {
+        "params": {
+         "domain": null
+        },
+        "tool": "whois"
+       },
+       {
+        "params": {
+         "domain": null
+        },
+        "tool": "dnsrecon"
+       },
+       {
+        "params": {
+         "domain": null
+        },
+        "tool": "certificate_transparency"
+       }
+      ]
+     },
+     {
+      "name": "Social Media Intelligence",
+      "tools": [
+       {
+        "params": {
+         "username": "target_company"
+        },
+        "tool": "sherlock"
+       },
+       {
+        "params": {
+         "company": null
+        },
+        "tool": "social_mapper"
+       },
+       {
+        "params": {
+         "company": null
+        },
+        "tool": "linkedin_scraper"
+       }
+      ]
+     },
+     {
+      "name": "Email Intelligence",
+      "tools": [
+       {
+        "params": {
+         "domain": null
+        },
+        "tool": "hunter_io"
+       },
+       {
+        "params": {
+         "domain": null
+        },
+        "tool": "haveibeenpwned"
+       },
+       {
+        "params": {
+         "domain": null
+        },
+        "tool": "email_validator"
+       }
+      ]
+     },
+     {
+      "name": "Technology Intelligence",
+      "tools": [
+       {
+        "params": {
+         "domain": null
+        },
+        "tool": "builtwith"
+       },
+       {
+        "params": {
+         "domain": null
+        },
+        "tool": "wappalyzer"
+       },
+       {
+        "params": {
+         "query": "hostname:None"
+        },
+        "tool": "shodan"
+       }
+      ]
+     }
+    ],
+    "target": null
+   }
+  }
+ },
+ {
+  "name": "osint-workflow-absent-body",
+  "method": "POST",
+  "route": "/api/bugbounty/osint-workflow",
+  "body": null,
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {
+   "error": "Server error: 400 Bad Request: The browser (or proxy) sent a request that this server could not understand."
+  }
+ }
+]

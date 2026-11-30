@@ -1,0 +1,74 @@
+[
+  {
+    "name": "business-logic-workflow-empty-object",
+    "method": "POST",
+    "route": "/api/bugbounty/business-logic-workflow",
+    "body": {}
+  },
+  {
+    "name": "business-logic-workflow-missing-domain",
+    "method": "POST",
+    "route": "/api/bugbounty/business-logic-workflow",
+    "body": {
+      "scope": []
+    }
+  },
+  {
+    "name": "business-logic-workflow-default",
+    "method": "POST",
+    "route": "/api/bugbounty/business-logic-workflow",
+    "body": {
+      "domain": "example.invalid"
+    }
+  },
+  {
+    "name": "business-logic-workflow-null-domain",
+    "method": "POST",
+    "route": "/api/bugbounty/business-logic-workflow",
+    "body": {
+      "domain": null
+    }
+  },
+  {
+    "name": "business-logic-workflow-absent-body",
+    "method": "POST",
+    "route": "/api/bugbounty/business-logic-workflow",
+    "body": null
+  },
+  {
+    "name": "osint-workflow-empty-object",
+    "method": "POST",
+    "route": "/api/bugbounty/osint-workflow",
+    "body": {}
+  },
+  {
+    "name": "osint-workflow-missing-domain",
+    "method": "POST",
+    "route": "/api/bugbounty/osint-workflow",
+    "body": {
+      "scope": []
+    }
+  },
+  {
+    "name": "osint-workflow-default",
+    "method": "POST",
+    "route": "/api/bugbounty/osint-workflow",
+    "body": {
+      "domain": "example.invalid"
+    }
+  },
+  {
+    "name": "osint-workflow-null-domain",
+    "method": "POST",
+    "route": "/api/bugbounty/osint-workflow",
+    "body": {
+      "domain": null
+    }
+  },
+  {
+    "name": "osint-workflow-absent-body",
+    "method": "POST",
+    "route": "/api/bugbounty/osint-workflow",
+    "body": null
+  }
+]

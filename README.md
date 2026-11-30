@@ -154,7 +154,7 @@ A healthy answer has `"status": "healthy"` and `"version": "6.1.0"`. `tools_stat
 
 Name lookup follows a short alias list. `nxc` counts if `crackmapexec` is installed. `enum4linux-ng` counts if `enum4linux` is installed. `theharvester` also finds `theHarvester`. A `httpx` whose file starts with a Python shebang is ignored, so a pip script is not reported as the ProjectDiscovery binary.
 
-`POST /api/intelligence/analyze-target` answers **501**. That family was in-process Python and is not ported. Do not use it as a health check.
+`POST /api/intelligence/smart-scan` answers **501**. That route is in-process Python and is not ported yet. Do not use it as a health check.
 
 ---
 
@@ -162,7 +162,7 @@ Name lookup follows a short alias list. `nxc` counts if `crackmapexec` is instal
 
 Of 90 `/api/tools/*` routes, **78 run**. 75 are generated from the Python handlers. Three are written in Rust because each one runs several commands and reads their output: `graphql_scanner`, `jwt_analyzer` and `api_schema_analyzer`. Their answers are pinned to the Python server. The other 12 answer 501: angr, api_fuzzer, browser-agent, burpsuite-alternative, enum4linux-ng, gdb, gdb-peda, http-framework, metasploit, pacu, pwntools, radare2.
 
-These families also answer 501: `/api/visual`, `/api/intelligence`, `/api/bugbounty`, `/api/ai`, `/api/vuln-intel`.
+Twenty-three in-process routes are written in Rust and pinned to the Python handlers: `/api/visual/*` (3 of 3), `/api/ctf/*` (5 of 7), `/api/process/*` (9 of 11), `/api/error-handling/*` (2 of 7), `/api/intelligence/*` (2 of 6) and `/api/bugbounty/*` (2 of 6). The rest of those families, and all of `/api/ai/*` and `/api/vuln-intel/*`, answer 501. Payload and exploit generation is not ported on purpose. [MIGRATION.md](MIGRATION.md) has the route-by-route table.
 
 `/api/python/*` answers 403. `/api/command` answers 403 unless the server was started with `--allow-shell`.
 
@@ -178,7 +178,7 @@ These families also answer 501: `/api/visual`, `/api/intelligence`, `/api/bugbou
 | `/api/files/delete` | DELETE and POST | Ported. Upstream Flask answered 405 to the MCP's POST. |
 | `/api/payloads/generate` | POST | Ported. Buffer, cyclic, and random patterns only. |
 | `/api/processes/list`, `status`, `dashboard`, `terminate`, `pause`, `resume` | GET / POST | Ported |
-| `/api/intelligence/*` and the other in-process families | POST | 501 |
+| `/api/intelligence/*` and the other in-process families | POST | Ported in part, see MIGRATION.md. What is not ported answers 501. |
 | `/api/python/*` | POST / DELETE | 403 |
 
 ### MCP tools that still call a live route

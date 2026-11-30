@@ -544,13 +544,31 @@ async fn unported_and_unused_routes_answer_explicitly() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(value["success"], false);
 
-    for (method, path) in [
-        ("GET", "/api/error-handling/fallback-chains"),
-        ("POST", "/api/error-handling/classify-error"),
-        ("GET", "/api/ctf/suggest-tools"),
+    for (method, path, expected) in [
+        (
+            "GET",
+            "/api/error-handling/fallback-chains",
+            StatusCode::NOT_IMPLEMENTED,
+        ),
+        (
+            "POST",
+            "/api/ctf/suggest-tools",
+            StatusCode::NOT_IMPLEMENTED,
+        ),
+        (
+            "POST",
+            "/api/process/execute-async",
+            StatusCode::NOT_IMPLEMENTED,
+        ),
+        (
+            "POST",
+            "/api/error-handling/classify-error",
+            StatusCode::BAD_REQUEST,
+        ),
+        ("GET", "/api/process/pool-stats", StatusCode::OK),
     ] {
         let (status, _) = call(app.clone(), method, path, None).await;
-        assert_eq!(status, StatusCode::NOT_FOUND, "{method} {path}");
+        assert_eq!(status, expected, "{method} {path}");
     }
 
     let (status, value) = call(app.clone(), "GET", "/api/error-handling/statistics", None).await;

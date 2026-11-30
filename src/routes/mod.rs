@@ -1,10 +1,17 @@
+pub mod bugbounty;
 mod command;
+pub mod ctf;
+pub mod errors;
+mod families;
 mod files;
 pub mod inspect;
 mod inspect_logic;
+pub mod intel;
+pub mod proc;
 mod processes;
 mod system;
 mod tools;
+pub mod visual;
 
 use std::sync::Arc;
 
@@ -44,6 +51,11 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/processes/terminate/{pid}", post(processes::terminate))
         .route("/api/processes/pause/{pid}", post(processes::pause))
         .route("/api/processes/resume/{pid}", post(processes::resume))
+        .route(
+            "/api/process/{*rest}",
+            get(families::proc).post(families::proc),
+        )
+        .route("/api/ctf/{*rest}", post(families::ctf))
         .route("/api/files/create", post(files::create))
         .route("/api/files/modify", post(files::modify))
         .route(
@@ -55,27 +67,19 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/cache/stats", get(system::cache_stats))
         .route("/api/cache/clear", post(system::cache_clear))
         .route("/api/telemetry", get(system::telemetry))
-        .route("/api/error-handling/statistics", get(system::error_stats))
         .route(
-            "/api/error-handling/test-recovery",
-            post(|| {
-                std::future::ready(ApiError::not_implemented(
-                    "/api/error-handling/test-recovery",
-                ))
-            }),
+            "/api/error-handling/{*rest}",
+            get(families::errors).post(families::errors),
         )
         .route(
             "/api/python/{*rest}",
             post(removed("/api/python/")).delete(removed("/api/python/")),
         )
-        .route("/api/visual/{*rest}", post(pending("/api/visual/")))
+        .route("/api/visual/{*rest}", post(families::visual))
         .route("/api/ai/{*rest}", post(pending("/api/ai/")))
-        .route("/api/bugbounty/{*rest}", post(pending("/api/bugbounty/")))
+        .route("/api/bugbounty/{*rest}", post(families::bugbounty))
         .route("/api/vuln-intel/{*rest}", post(pending("/api/vuln-intel/")))
-        .route(
-            "/api/intelligence/{*rest}",
-            post(pending("/api/intelligence/")),
-        )
+        .route("/api/intelligence/{*rest}", post(families::intel))
         .fallback(system::not_found)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(middleware::from_fn(json_only))

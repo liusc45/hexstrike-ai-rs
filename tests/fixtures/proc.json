@@ -1,0 +1,392 @@
+[
+ {
+  "name": "initial sample",
+  "method": "GET",
+  "route": "/api/process/resource-usage",
+  "body": {},
+  "ignore": ["cpu_percent", "memory_percent", "memory_available_gb", "disk_percent", "disk_free_gb", "network_bytes_sent", "network_bytes_recv"],
+  "query": "",
+  "status": 200,
+  "response": {"current_usage": {}, "success": true, "usage_trends": {}}
+ },
+ {
+  "name": "rolling average",
+  "method": "GET",
+  "route": "/api/process/resource-usage",
+  "body": {},
+  "ignore": ["cpu_percent", "memory_percent", "memory_available_gb", "disk_percent", "disk_free_gb", "network_bytes_sent", "network_bytes_recv", "cpu_avg_10", "memory_avg_10"],
+  "query": "",
+  "status": 200,
+  "response": {"current_usage": {}, "success": true, "usage_trends": {"measurements": 2, "trend_period_minutes": 0.5}}
+ },
+ {
+  "name": "idle pool",
+  "method": "GET",
+  "route": "/api/process/pool-stats",
+  "body": {},
+  "ignore": ["cpu_percent", "memory_percent", "memory_available_gb", "disk_percent", "disk_free_gb", "network_bytes_sent", "network_bytes_recv", "cpu_usage", "memory_usage"],
+  "query": "",
+  "status": 200,
+  "response": {"stats": {"active_processes": 0, "auto_scaling_enabled": true, "cache": {"hit_count": 0, "hit_rate": 0, "max_size": 2000, "miss_count": 0, "size": 0, "utilization": 0.0}, "performance_dashboard": {"executions": 0}, "process_pool": {"active_tasks": 0, "active_workers": 4, "max_workers": 32, "min_workers": 4, "performance_metrics": {"avg_task_time": 0.0, "tasks_completed": 0, "tasks_failed": 0}, "queue_size": 0}, "resource_thresholds": {"cpu_high": 85.0, "disk_high": 95.0, "load_high": 0.8, "memory_high": 90.0}, "resource_usage": {}}, "success": true}
+ },
+ {
+  "name": "initial cache",
+  "method": "GET",
+  "route": "/api/process/cache-stats",
+  "body": {},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"cache_stats": {"hit_count": 0, "hit_rate": 0, "max_size": 2000, "miss_count": 0, "size": 0, "utilization": 0.0}, "success": true}
+ },
+ {
+  "name": "clear cache",
+  "method": "POST",
+  "route": "/api/process/clear-cache",
+  "body": {},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"message": "Cache cleared successfully", "success": true}
+ },
+ {
+  "name": "cache after clear",
+  "method": "GET",
+  "route": "/api/process/cache-stats",
+  "body": {},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"cache_stats": {"hit_count": 0, "hit_rate": 0, "max_size": 2000, "miss_count": 0, "size": 0, "utilization": 0.0}, "success": true}
+ },
+ {
+  "name": "idle dashboard",
+  "method": "GET",
+  "route": "/api/process/performance-dashboard",
+  "body": {},
+  "ignore": ["cpu_percent", "memory_percent", "memory_available_gb", "disk_percent", "disk_free_gb", "network_bytes_sent", "network_bytes_recv", "cpu_usage", "memory_usage", "cpu_status", "memory_status", "disk_status"],
+  "query": "",
+  "status": 200,
+  "response": {"dashboard": {"auto_scaling_status": true, "cache_stats": {"hit_count": 0, "hit_rate": 0, "max_size": 2000, "miss_count": 0, "size": 0, "utilization": 0.0}, "performance_summary": {"executions": 0}, "process_pool": {"active_tasks": 0, "active_workers": 4, "max_workers": 32, "min_workers": 4, "performance_metrics": {"avg_task_time": 0.0, "tasks_completed": 0, "tasks_failed": 0}, "queue_size": 0}, "resource_usage": {}, "system_health": {}}, "success": true}
+ },
+ {
+  "name": "health at current load",
+  "method": "GET",
+  "route": "/api/process/health-check",
+  "body": {},
+  "ignore": ["cpu_percent", "memory_percent", "memory_available_gb", "disk_percent", "disk_free_gb", "network_bytes_sent", "network_bytes_recv", "cpu_usage", "memory_usage", "overall_status", "health_score", "issues", "recommendations"],
+  "query": "",
+  "status": 200,
+  "response": {"health_report": {"system_stats": {"active_processes": 0, "auto_scaling_enabled": true, "cache": {"hit_count": 0, "hit_rate": 0, "max_size": 2000, "miss_count": 0, "size": 0, "utilization": 0.0}, "performance_dashboard": {"executions": 0}, "process_pool": {"active_tasks": 0, "active_workers": 4, "max_workers": 32, "min_workers": 4, "performance_metrics": {"avg_task_time": 0.0, "tasks_completed": 0, "tasks_failed": 0}, "queue_size": 0}, "resource_thresholds": {"cpu_high": 85.0, "disk_high": 95.0, "load_high": 0.8, "memory_high": 90.0}, "resource_usage": {}}}, "success": true}
+ },
+ {
+  "name": "unregistered process",
+  "method": "POST",
+  "route": "/api/process/terminate-gracefully/2147483647",
+  "body": {},
+  "query": "",
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Failed to terminate process 2147483647", "pid": 2147483647, "success": false}
+ },
+ {
+  "name": "unregistered with timeout",
+  "method": "POST",
+  "route": "/api/process/terminate-gracefully/2147483647",
+  "body": {"timeout": 0},
+  "query": "",
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Failed to terminate process 2147483647", "pid": 2147483647, "success": false}
+ },
+ {
+  "name": "invalid request body",
+  "method": "POST",
+  "route": "/api/process/terminate-gracefully/2147483647",
+  "body": [1],
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 'list' object has no attribute 'get'"}
+ },
+ {
+  "name": "empty request body",
+  "method": "POST",
+  "route": "/api/process/terminate-gracefully/2147483647",
+  "body": null,
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 400 Bad Request: The browser (or proxy) sent a request that this server could not understand."}
+ },
+ {
+  "name": "default settings",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"auto_scaling_enabled": true, "resource_thresholds": {"cpu_high": 85.0, "disk_high": 95.0, "load_high": 0.8, "memory_high": 90.0}, "success": true}
+ },
+ {
+  "name": "disable and merge thresholds",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {"enabled": false, "thresholds": {"cpu_high": 75}},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"auto_scaling_enabled": false, "resource_thresholds": {"cpu_high": 75, "disk_high": 95.0, "load_high": 0.8, "memory_high": 90.0}, "success": true}
+ },
+ {
+  "name": "null is retained",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {"enabled": null, "thresholds": null},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"auto_scaling_enabled": null, "resource_thresholds": {"cpu_high": 75, "disk_high": 95.0, "load_high": 0.8, "memory_high": 90.0}, "success": true}
+ },
+ {
+  "name": "array of pairs",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {"thresholds": [["cpu_high", 85], ["custom", null]]},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"auto_scaling_enabled": true, "resource_thresholds": {"cpu_high": 85, "custom": null, "disk_high": 95.0, "load_high": 0.8, "memory_high": 90.0}, "success": true}
+ },
+ {
+  "name": "partial update before failure",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {"thresholds": [["custom", 3], ["x"]]},
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: dictionary update sequence element #1 has length 1; 2 is required"}
+ },
+ {
+  "name": "non-iterable thresholds",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {"thresholds": true},
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 'bool' object is not iterable"}
+ },
+ {
+  "name": "not an object",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": [],
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 'list' object has no attribute 'get'"}
+ },
+ {
+  "name": "missing JSON",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": null,
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 400 Bad Request: The browser (or proxy) sent a request that this server could not understand."}
+ },
+ {
+  "name": "settings after partial update",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"auto_scaling_enabled": true, "resource_thresholds": {"cpu_high": 85, "custom": 3, "disk_high": 95.0, "load_high": 0.8, "memory_high": 90.0}, "success": true}
+ },
+ {
+  "name": "missing action",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {},
+  "query": "",
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Action must be 'up' or 'down'"}
+ },
+ {
+  "name": "invalid action",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {"action": null},
+  "query": "",
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Action must be 'up' or 'down'"}
+ },
+ {
+  "name": "below minimum",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {"action": "down"},
+  "query": "",
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Cannot scale down: would go below min workers (4)"}
+ },
+ {
+  "name": "exceeds maximum",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {"action": "up", "count": 29},
+  "query": "",
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Cannot scale up: would exceed max workers (32)"}
+ },
+ {
+  "name": "default increment",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {"action": "up"},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"current_workers": 5, "message": "Scaled up by 1 workers", "previous_workers": 4, "success": true}
+ },
+ {
+  "name": "negative count",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {"action": "up", "count": -2},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"current_workers": 3, "message": "Scaled up by -2 workers", "previous_workers": 5, "success": true}
+ },
+ {
+  "name": "bool count",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {"action": "up", "count": false},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"current_workers": 5, "message": "Scaled up by False workers", "previous_workers": 5, "success": true}
+ },
+ {
+  "name": "invalid count",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {"action": "up", "count": null},
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: unsupported operand type(s) for +: 'int' and 'NoneType'"}
+ },
+ {
+  "name": "invalid decrement",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {"action": "down", "count": "2"},
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: unsupported operand type(s) for -: 'int' and 'str'"}
+ },
+ {
+  "name": "non-integral count",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {"action": "up", "count": 1.5},
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 'float' object cannot be interpreted as an integer"}
+ },
+ {
+  "name": "not an object",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": [],
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 'list' object has no attribute 'get'"}
+ },
+ {
+  "name": "missing JSON",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": null,
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 400 Bad Request: The browser (or proxy) sent a request that this server could not understand."}
+ },
+ {
+  "name": "default decrement",
+  "method": "POST",
+  "route": "/api/process/scale-pool",
+  "body": {"action": "down"},
+  "query": "",
+  "ignore": [],
+  "status": 200,
+  "response": {"current_workers": 4, "message": "Scaled down by 1 workers", "previous_workers": 5, "success": true}
+ },
+ {
+  "name": "non-sequence pair",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {"thresholds": [2]},
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: cannot convert dictionary update sequence element #0 to a sequence"}
+ },
+ {
+  "name": "unhashable threshold key",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {"thresholds": [[[], 1]]},
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: unhashable type: 'list'"}
+ },
+ {
+  "name": "mixed threshold key types",
+  "method": "POST",
+  "route": "/api/process/auto-scaling",
+  "body": {"thresholds": [[2, 1]]},
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: '<' not supported between instances of 'int' and 'str'"}
+ },
+ {
+  "name": "mixed thresholds cannot be serialized",
+  "method": "GET",
+  "route": "/api/process/pool-stats",
+  "body": {},
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: '<' not supported between instances of 'int' and 'str'"}
+ },
+ {
+  "name": "mixed thresholds cannot be serialized",
+  "method": "GET",
+  "route": "/api/process/health-check",
+  "body": {},
+  "query": "",
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: '<' not supported between instances of 'int' and 'str'"}
+ }
+]

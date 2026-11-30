@@ -10,7 +10,7 @@ The reason is practical. The Python server hung in use. The process stopped answ
 |---|---|
 | 78 of 90 `/api/tools/*` routes | They run. 75 come from `tools/tools.json`, compiled from the Python handlers by `tools/extract_tools.py`. `graphql_scanner`, `jwt_analyzer` and `api_schema_analyzer` are written in Rust because each one runs several commands and reads their output, and a generated route runs one. Their answers are pinned to the Python handlers by 18 captured responses. |
 | 12 tool routes | 501. They write a temp script, build a list, or run in-process: angr, api_fuzzer, browser-agent, burpsuite-alternative, enum4linux-ng, gdb, gdb-peda, http-framework, metasploit, pacu, pwntools, radare2. |
-| `/api/visual`, `/api/intelligence`, `/api/bugbounty`, `/api/ai`, `/api/vuln-intel` | 501. In Python these were in-process logic, not a CLI. |
+| `/api/ctf/*`, `/api/process/*`, `/api/error-handling/*`, `/api/visual/*`, `/api/intelligence/*`, `/api/bugbounty/*` | Partly ported. 23 routes are written in Rust because their logic lives inside the process, and each one is pinned to its Python handler by responses captured from the real Python server. The routes of these families that are not ported yet answer 501, as do all of `/api/ai/*` and `/api/vuln-intel/*`. The parity table has every route. |
 | `/api/python/*` | 403. Arbitrary Python execution was not ported. |
 | `/api/command` | 403 unless `--allow-shell`. |
 | `/api/files/*`, `/api/payloads/generate`, `/health`, processes, cache, telemetry | Ported. `/api/files/delete` accepts DELETE and POST, because the MCP posts and Flask answered 405. |
@@ -25,7 +25,7 @@ Every route of `hexstrike_server.py` and what this binary answers for it today. 
 
 <!-- parity:start -->
 
-156 routes. 94 ported, 36 501, 23 404: not routed, 2 403: removed, 1 403: off without --allow-shell.
+156 routes. 116 ported, 37 501, 2 403: removed, 1 403: off without --allow-shell.
 
 | Route | Methods | Handler | Python line | State |
 |---|---|---|---|---|
@@ -45,19 +45,19 @@ Every route of `hexstrike_server.py` and what this binary answers for it today. 
 | `/api/processes/pause/<int:pid>` | POST | `pause_process` | 9371 | ported |
 | `/api/processes/resume/<int:pid>` | POST | `resume_process` | 9393 | ported |
 | `/api/processes/dashboard` | GET | `process_dashboard` | 9415 | ported |
-| `/api/visual/vulnerability-card` | POST | `create_vulnerability_card` | 9468 | 501 |
-| `/api/visual/summary-report` | POST | `create_summary_report` | 9489 | 501 |
-| `/api/visual/tool-output` | POST | `format_tool_output` | 9511 | 501 |
-| `/api/intelligence/analyze-target` | POST | `analyze_target` | 9540 | 501 |
+| `/api/visual/vulnerability-card` | POST | `create_vulnerability_card` | 9468 | ported |
+| `/api/visual/summary-report` | POST | `create_summary_report` | 9489 | ported |
+| `/api/visual/tool-output` | POST | `format_tool_output` | 9511 | ported |
+| `/api/intelligence/analyze-target` | POST | `analyze_target` | 9540 | ported |
 | `/api/intelligence/select-tools` | POST | `select_optimal_tools` | 9567 | 501 |
 | `/api/intelligence/optimize-parameters` | POST | `optimize_tool_parameters` | 9602 | 501 |
 | `/api/intelligence/create-attack-chain` | POST | `create_attack_chain` | 9638 | 501 |
 | `/api/intelligence/smart-scan` | POST | `intelligent_smart_scan` | 9673 | 501 |
-| `/api/intelligence/technology-detection` | POST | `detect_technologies` | 10042 | 501 |
+| `/api/intelligence/technology-detection` | POST | `detect_technologies` | 10042 | ported |
 | `/api/bugbounty/reconnaissance-workflow` | POST | `create_reconnaissance_workflow` | 10099 | 501 |
 | `/api/bugbounty/vulnerability-hunting-workflow` | POST | `create_vulnerability_hunting_workflow` | 10137 | 501 |
-| `/api/bugbounty/business-logic-workflow` | POST | `create_business_logic_workflow` | 10173 | 501 |
-| `/api/bugbounty/osint-workflow` | POST | `create_osint_workflow` | 10204 | 501 |
+| `/api/bugbounty/business-logic-workflow` | POST | `create_business_logic_workflow` | 10173 | ported |
+| `/api/bugbounty/osint-workflow` | POST | `create_osint_workflow` | 10204 | ported |
 | `/api/bugbounty/file-upload-testing` | POST | `create_file_upload_testing` | 10234 | 501 |
 | `/api/bugbounty/comprehensive-assessment` | POST | `create_comprehensive_bugbounty_assessment` | 10265 | 501 |
 | `/api/tools/nmap` | POST | `nmap` | 10328 | ported |
@@ -160,36 +160,37 @@ Every route of `hexstrike_server.py` and what this binary answers for it today. 
 | `/api/vuln-intel/threat-feeds` | POST | `threat_intelligence_feeds` | 15701 | 501 |
 | `/api/vuln-intel/zero-day-research` | POST | `zero_day_research` | 15836 | 501 |
 | `/api/ai/advanced-payload-generation` | POST | `advanced_payload_generation` | 15975 | 501 |
-| `/api/ctf/create-challenge-workflow` | POST | `create_ctf_challenge_workflow` | 16117 | 404: not routed |
-| `/api/ctf/auto-solve-challenge` | POST | `auto_solve_ctf_challenge` | 16157 | 404: not routed |
-| `/api/ctf/team-strategy` | POST | `create_ctf_team_strategy` | 16197 | 404: not routed |
-| `/api/ctf/suggest-tools` | POST | `suggest_ctf_tools` | 16237 | 404: not routed |
-| `/api/ctf/cryptography-solver` | POST | `ctf_cryptography_solver` | 16274 | 404: not routed |
-| `/api/ctf/forensics-analyzer` | POST | `ctf_forensics_analyzer` | 16372 | 404: not routed |
-| `/api/ctf/binary-analyzer` | POST | `ctf_binary_analyzer` | 16515 | 404: not routed |
-| `/api/process/execute-async` | POST | `execute_command_async` | 16695 | 404: not routed |
-| `/api/process/get-task-result/<task_id>` | GET | `get_async_task_result` | 16722 | 404: not routed |
-| `/api/process/pool-stats` | GET | `get_process_pool_stats` | 16743 | 404: not routed |
-| `/api/process/cache-stats` | GET | `get_cache_stats` | 16760 | 404: not routed |
-| `/api/process/clear-cache` | POST | `clear_process_cache` | 16777 | 404: not routed |
-| `/api/process/resource-usage` | GET | `get_resource_usage` | 16794 | 404: not routed |
-| `/api/process/performance-dashboard` | GET | `get_performance_dashboard` | 16813 | 404: not routed |
-| `/api/process/terminate-gracefully/<int:pid>` | POST | `terminate_process_gracefully` | 16846 | 404: not routed |
-| `/api/process/auto-scaling` | POST | `configure_auto_scaling` | 16875 | 404: not routed |
-| `/api/process/scale-pool` | POST | `manual_scale_pool` | 16901 | 404: not routed |
-| `/api/process/health-check` | GET | `process_health_check` | 16945 | 404: not routed |
+| `/api/ctf/create-challenge-workflow` | POST | `create_ctf_challenge_workflow` | 16117 | ported |
+| `/api/ctf/auto-solve-challenge` | POST | `auto_solve_ctf_challenge` | 16157 | ported |
+| `/api/ctf/team-strategy` | POST | `create_ctf_team_strategy` | 16197 | ported |
+| `/api/ctf/suggest-tools` | POST | `suggest_ctf_tools` | 16237 | 501 |
+| `/api/ctf/cryptography-solver` | POST | `ctf_cryptography_solver` | 16274 | ported |
+| `/api/ctf/forensics-analyzer` | POST | `ctf_forensics_analyzer` | 16372 | ported |
+| `/api/ctf/binary-analyzer` | POST | `ctf_binary_analyzer` | 16515 | 501 |
+| `/api/process/execute-async` | POST | `execute_command_async` | 16695 | 501 |
+| `/api/process/get-task-result/<task_id>` | GET | `get_async_task_result` | 16722 | 501 |
+| `/api/process/pool-stats` | GET | `get_process_pool_stats` | 16743 | ported |
+| `/api/process/cache-stats` | GET | `get_cache_stats` | 16760 | ported |
+| `/api/process/clear-cache` | POST | `clear_process_cache` | 16777 | ported |
+| `/api/process/resource-usage` | GET | `get_resource_usage` | 16794 | ported |
+| `/api/process/performance-dashboard` | GET | `get_performance_dashboard` | 16813 | ported |
+| `/api/process/terminate-gracefully/<int:pid>` | POST | `terminate_process_gracefully` | 16846 | ported |
+| `/api/process/auto-scaling` | POST | `configure_auto_scaling` | 16875 | ported |
+| `/api/process/scale-pool` | POST | `manual_scale_pool` | 16901 | ported |
+| `/api/process/health-check` | GET | `process_health_check` | 16945 | ported |
 | `/api/error-handling/statistics` | GET | `get_error_statistics` | 17045 | ported |
 | `/api/error-handling/test-recovery` | POST | `test_error_recovery` | 17059 | 501 |
-| `/api/error-handling/fallback-chains` | GET | `get_fallback_chains` | 17105 | 404: not routed |
-| `/api/error-handling/execute-with-recovery` | POST | `execute_with_recovery_endpoint` | 17133 | 404: not routed |
-| `/api/error-handling/classify-error` | POST | `classify_error_endpoint` | 17166 | 404: not routed |
-| `/api/error-handling/parameter-adjustments` | POST | `get_parameter_adjustments` | 17198 | 404: not routed |
-| `/api/error-handling/alternative-tools` | GET | `get_alternative_tools` | 17231 | 404: not routed |
+| `/api/error-handling/fallback-chains` | GET | `get_fallback_chains` | 17105 | 501 |
+| `/api/error-handling/execute-with-recovery` | POST | `execute_with_recovery_endpoint` | 17133 | 501 |
+| `/api/error-handling/classify-error` | POST | `classify_error_endpoint` | 17166 | ported |
+| `/api/error-handling/parameter-adjustments` | POST | `get_parameter_adjustments` | 17198 | 501 |
+| `/api/error-handling/alternative-tools` | GET | `get_alternative_tools` | 17231 | 501 |
 
 <!-- parity:end -->
 
 ## How it was checked
 
+- In-process routes are pinned by responses captured from the real Python server with `tools/capture.py`: a private server on a free loopback port, echo stubs on PATH, the network blocked. 192 responses, from the empty body to each error branch. `tests/inspect.rs`, `tests/visual.rs`, `tests/intel.rs`, `tests/ctf.rs`, `tests/errors.rs`, `tests/proc.rs` and `tests/bugbounty.rs` replay them against the Rust handlers, and all match.
 - 1,844 vectors from the 75 handlers, generated and checked against the original Python functions. They include unicode, negatives, large integers, bools, and floats.
 - The same 1,844 requests against a real Python server and against this binary, with stubs that print their arguments: 1,762 identical envelopes and 0 unclassified differences. The other 85 are broken quoting (Python runs them, Rust answers 400), the upstream ghidra `timeout=` bug, the text of a 500, and a stale `recovery_info` that Python keeps in its cache.
 - Unit, HTTP contract, behaviour, file-confinement, golden, and property tests. The last full run passed.
@@ -225,6 +226,12 @@ Every place this binary does not answer what `hexstrike_server.py` answers. What
 | 21 | Stale `recovery_info` | The cache keeps it from an earlier call. | Not kept. | A cache must not leak one call's metadata into another. | A/B class "stale recovery_info" |
 | 22 | MCP client | As upstream. | Same tool names, paths, and bodies. It gained `--lazy` and `--health-timeout`, accepts only `http` and `https`, and does not follow redirects. | The handshake on a slow machine. | `python3 -m py_compile` |
 | 24 | `graphql_scanner`, `jwt_analyzer`, `api_schema_analyzer` | Build `curl` commands and run them through the shell. | The same commands as an argument vector, so shell syntax in a parameter answers 400. Some 500 texts of the JSON parser cover the common CPython messages only. | Same as 10. | `tests/inspect.rs`, 18 responses captured from the Python handlers |
+| 25 | `/api/ai/generate_payload`, `/api/ai/test_payload`, `/api/ai/advanced-payload-generation`, `/api/vuln-intel/exploit-generate` | Generate exploit payloads with evasion variants, send them to a URL, or generate an exploit from a CVE. | 501. | Not ported on purpose. This fork does not carry payload or exploit generation. | parity table |
+| 26 | `/api/visual/*` with a valid body | 500. The handlers call formatting methods on a class that does not define them. | The same 500 with the same text. | Parity with the Python as it is. The upstream bug is not fixed here. | `tests/visual.rs` |
+| 27 | `/api/process/terminate-gracefully/<pid>` | Terminates any pid of the user. | Only a pid this server started. Any other pid gets the Python failure answer. | The API must not kill unrelated processes. | `tests/proc.rs` |
+| 28 | `/api/process/*` pool statistics | Reports a 2000-entry process cache. | Reports the one command cache this server has, 1000 entries. | This server has one cache. | `tests/proc.rs` |
+| 29 | Empty request body on an in-process route | 500, because `request.json` raises inside the handler. | Treated as `{}`, so the handler answers its own 400. | Same as 7. | fixtures |
+| 30 | `/api/process/execute-async`, `/api/process/get-task-result` | Runs a command in the background and polls for its result. | 501. | Open. They will go behind `--allow-shell`, like `/api/command`. | parity table |
 | 23 | Install | `requirements.txt`. | `uv`. `uv sync` installs `mcp` and `requests` from `uv.lock`. The old server's import-time packages are the `server` dependency group, not installed by default. `angr` and `pwntools` are not in it. | The client needs two packages. | `uv lock` |
 
 ## Plan from here
@@ -243,10 +250,9 @@ The goal is 1:1 parity with `hexstrike_server.py`: same paths, methods, bodies, 
 
 - Branch coverage. It is not measured against the 95% target.
 - PGO. It is not measured. The release profile uses thin LTO.
-- Parity is not total. The parity table is the source of truth. Today 36 routes answer 501 (12 tool routes that the extractor cannot compile yet, and 24 in-process routes) and 23 are not routed at all (`/api/ctf/*`, `/api/process/*`, and five `/api/error-handling` routes). The MCP tools that call them return the HTTP error.
+- Parity is not total. The parity table is the source of truth. Today 37 routes answer 501: 12 tool routes that the extractor cannot compile yet, and 25 in-process routes that are being ported. Four of those are not ported on purpose, because they generate payloads or exploits.
 - Cutover. On this machine the launchd job on port 8888 is still Python. The MCP client can point at this binary on another loopback port first. The launchd job changes only after that is approved.
 - No published release. `install.sh` and the ghcr.io image have nothing to download yet.
-- A race remains between the path check and the file write. A caller who can write files through this API can also launch commands, so the race was left open.
 - A command that backgrounds a child and exits can set `output_incomplete` and leave that child. Killing it after the leader has been reaped would reopen the process group to another process.
 
 ## Unsafe

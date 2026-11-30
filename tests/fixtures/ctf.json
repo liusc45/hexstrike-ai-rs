@@ -1,0 +1,402 @@
+[
+ {
+  "name": "empty body requires a challenge name",
+  "method": "POST",
+  "route": "/api/ctf/create-challenge-workflow",
+  "query": "",
+  "body": {},
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Challenge name is required"}
+ },
+ {
+  "name": "null name fails validation",
+  "method": "POST",
+  "route": "/api/ctf/create-challenge-workflow",
+  "query": "",
+  "body": {"name": null},
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Challenge name is required"}
+ },
+ {
+  "name": "named challenge fails constructor",
+  "method": "POST",
+  "route": "/api/ctf/create-challenge-workflow",
+  "query": "",
+  "body": {"name": "demo", "category": "misc", "description": "puzzle"},
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: CTFChallenge.__init__() got an unexpected keyword argument 'target'"}
+ },
+ {
+  "name": "empty body requires a challenge name",
+  "method": "POST",
+  "route": "/api/ctf/auto-solve-challenge",
+  "query": "",
+  "body": {},
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Challenge name is required"}
+ },
+ {
+  "name": "null name fails validation",
+  "method": "POST",
+  "route": "/api/ctf/auto-solve-challenge",
+  "query": "",
+  "body": {"name": null},
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Challenge name is required"}
+ },
+ {
+  "name": "named challenge fails constructor",
+  "method": "POST",
+  "route": "/api/ctf/auto-solve-challenge",
+  "query": "",
+  "body": {"name": "demo", "category": "misc", "description": "puzzle"},
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: CTFChallenge.__init__() got an unexpected keyword argument 'target'"}
+ },
+ {
+  "name": "empty body requires challenges",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "query": "",
+  "body": {},
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Challenges data is required"}
+ },
+ {
+  "name": "empty challenge list fails validation",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "query": "",
+  "body": {"challenges": []},
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Challenges data is required"}
+ },
+ {
+  "name": "valid challenge fails constructor before scoring",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "query": "",
+  "body": {"challenges": [{"name": "demo"}], "team_skills": {"Ada": ["misc"]}},
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: CTFChallenge.__init__() got an unexpected keyword argument 'target'"}
+ },
+ {
+  "name": "invalid challenge item has no get",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "query": "",
+  "body": {"challenges": [null]},
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 'NoneType' object has no attribute 'get'"}
+ },
+ {
+  "name": "noniterable challenges",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "query": "",
+  "body": {"challenges": true},
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 'bool' object is not iterable"}
+ },
+ {
+  "name": "iterating object yields string keys",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "query": "",
+  "body": {"challenges": {"demo": 1}},
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 'str' object has no attribute 'get'"}
+ },
+ {
+  "name": "empty body requires cipher text",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {},
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Cipher text is required"}
+ },
+ {
+  "name": "null cipher text fails validation",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": null},
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "Cipher text is required"}
+ },
+ {
+  "name": "unknown uppercase hex and base64",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "Fa Ce"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Possible hexadecimal encoding", "Possible Base64 encoding", "Possible substitution cipher"], "cipher_text": "Fa Ce", "cipher_type": "unknown", "next_steps": ["Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["hex", "xxd", "base64", "frequency-analysis", "substitution-solver", "rot13"]}, "success": true}
+ },
+ {
+  "name": "base64 padding and final newline",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "TW E=\n"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Possible Base64 encoding", "Possible substitution cipher"], "cipher_text": "TW E=\n", "cipher_type": "unknown", "next_steps": ["Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["base64", "frequency-analysis", "substitution-solver", "rot13"]}, "success": true}
+ },
+ {
+  "name": "case expansion and first tied maximum",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "\u00df\u00e9\u00e9", "cipher_type": "caesar"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Most frequent character: S (2 occurrences)"], "cipher_text": "\u00df\u00e9\u00e9", "cipher_type": "caesar", "next_steps": ["Try substituting most frequent character with 'E'", "Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["rot13"]}, "success": true}
+ },
+ {
+  "name": "vigenere frequency and RSA hint",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "BAAB", "cipher_type": "vigenere", "additional_info": "RSA"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Most frequent character: B (2 occurrences)"], "cipher_text": "BAAB", "cipher_type": "vigenere", "next_steps": ["Try substituting most frequent character with 'E'", "Try all ROT values (1-25)", "Check if modulus can be factored", "Look for small public exponent attacks", "Check for common modulus attacks", "Perform Kasiski examination for key length", "Use index of coincidence analysis", "Try common key words"], "potential_solutions": [], "recommended_tools": ["rot13", "rsatool", "factordb", "yafu", "vigenere-solver"]}, "success": true}
+ },
+ {
+  "name": "rsa type and vigenere hint",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "123", "cipher_type": "rsa", "additional_info": "Vigenere"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": [], "cipher_text": "123", "cipher_type": "rsa", "next_steps": ["Try all ROT values (1-25)", "Check if modulus can be factored", "Look for small public exponent attacks", "Check for common modulus attacks", "Perform Kasiski examination for key length", "Use index of coincidence analysis", "Try common key words"], "potential_solutions": [], "recommended_tools": ["rot13", "rsatool", "factordb", "yafu", "vigenere-solver"]}, "success": true}
+ },
+ {
+  "name": "caesar without letters",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "...", "cipher_type": "caesar"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": [], "cipher_text": "...", "cipher_type": "caesar", "next_steps": ["Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["rot13"]}, "success": true}
+ },
+ {
+  "name": "large alphabet excludes substitution heuristic",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "ABCDEFGHIJKLMNOPQRSTUVWXYZ012"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Possible Base64 encoding"], "cipher_text": "ABCDEFGHIJKLMNOPQRSTUVWXYZ012", "cipher_type": "unknown", "next_steps": [], "potential_solutions": [], "recommended_tools": ["base64"]}, "success": true}
+ },
+ {
+  "name": "null type overrides default",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "ABC", "cipher_type": null},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": [], "cipher_text": "ABC", "cipher_type": null, "next_steps": ["Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["rot13"]}, "success": true}
+ },
+ {
+  "name": "wrong cipher text type",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": 123},
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 'int' object has no attribute 'replace'"}
+ },
+ {
+  "name": "wrong additional info type",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "ABC", "additional_info": []},
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 'list' object has no attribute 'lower'"}
+ },
+ {
+  "name": "substitution frequency insertion order",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "BABA", "cipher_type": "substitution"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Most frequent character: B (2 occurrences)"], "cipher_text": "BABA", "cipher_type": "substitution", "next_steps": ["Try substituting most frequent character with 'E'", "Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["rot13"]}, "success": true}
+ },
+ {
+  "name": "32 character hash",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "ffffffffffffffff\n1111111111111111"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Possible substitution cipher", "Possible MD5 hash"], "cipher_text": "ffffffffffffffff\n1111111111111111", "cipher_type": "unknown", "next_steps": ["Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["frequency-analysis", "substitution-solver", "hashcat", "john", "hash-identifier", "rot13"]}, "success": true}
+ },
+ {
+  "name": "40 character hash",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "ffffffffffffffffffff\n11111111111111111111"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Possible substitution cipher", "Possible SHA1 hash"], "cipher_text": "ffffffffffffffffffff\n11111111111111111111", "cipher_type": "unknown", "next_steps": ["Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["frequency-analysis", "substitution-solver", "hashcat", "john", "hash-identifier", "rot13"]}, "success": true}
+ },
+ {
+  "name": "64 character hash",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "ffffffffffffffffffffffffffffffff\n11111111111111111111111111111111"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Possible substitution cipher", "Possible SHA256 hash"], "cipher_text": "ffffffffffffffffffffffffffffffff\n11111111111111111111111111111111", "cipher_type": "unknown", "next_steps": ["Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["frequency-analysis", "substitution-solver", "hashcat", "john", "hash-identifier", "rot13"]}, "success": true}
+ },
+ {
+  "name": "128 character hash",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\n1111111111111111111111111111111111111111111111111111111111111111"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Possible substitution cipher", "Possible SHA512 hash"], "cipher_text": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\n1111111111111111111111111111111111111111111111111111111111111111", "cipher_type": "unknown", "next_steps": ["Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["frequency-analysis", "substitution-solver", "hashcat", "john", "hash-identifier", "rot13"]}, "success": true}
+ },
+ {
+  "name": "Python letter categories exclude combining marks and numerals",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "\u05b0\u05b0\u2160\u2160a", "cipher_type": "caesar"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Most frequent character: A (1 occurrences)"], "cipher_text": "\u05b0\u05b0\u2160\u2160a", "cipher_type": "caesar", "next_steps": ["Try substituting most frequent character with 'E'", "Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["rot13"]}, "success": true}
+ },
+ {
+  "name": "case folding uses reference Unicode version",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": {"cipher_text": "\u019b\u019b\u0301", "cipher_type": "substitution"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_results": ["Most frequent character: \u019b (2 occurrences)"], "cipher_text": "\u019b\u019b\u0301", "cipher_type": "substitution", "next_steps": ["Try substituting most frequent character with 'E'", "Try all ROT values (1-25)"], "potential_solutions": [], "recommended_tools": ["rot13"]}, "success": true}
+ },
+ {
+  "name": "absent JSON request body",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "query": "",
+  "body": null,
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 400 Bad Request: The browser (or proxy) sent a request that this server could not understand."}
+ },
+ {
+  "name": "empty body requires file path",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "query": "",
+  "body": {},
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "File path is required"}
+ },
+ {
+  "name": "null path fails validation",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "query": "",
+  "body": {"file_path": null},
+  "ignore": [],
+  "status": 400,
+  "response": {"error": "File path is required"}
+ },
+ {
+  "name": "default tools and interesting strings",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "query": "",
+  "body": {"file_path": "/sample/key file with 'quote'"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_type": "comprehensive", "file_info": {"error": "[Errno 2] No such file or directory: 'file'"}, "file_path": "/sample/key file with 'quote'", "hidden_data": [{"output": "ARG:-e\nARG:/sample/key file with 'quote'\n", "tool": "binwalk"}, {"interesting_strings": ["ARG:/sample/key file with 'quote'"], "tool": "strings"}], "metadata": {"exif": "ARG:/sample/key file with 'quote'\n"}, "next_steps": [], "recommended_tools": [], "steganography_results": [{"output": "ARG:info\nARG:/sample/key file with 'quote'\n", "tool": "steghide"}, {"error": "[Errno 2] No such file or directory: 'zsteg'", "tool": "zsteg"}, {"error": "[Errno 2] No such file or directory: 'outguess'", "tool": "outguess"}]}, "success": true}
+ },
+ {
+  "name": "optional tools disabled",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "query": "",
+  "body": {"file_path": "sample", "analysis_type": null, "extract_hidden": null, "check_steganography": []},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_type": null, "file_info": {"error": "[Errno 2] No such file or directory: 'file'"}, "file_path": "sample", "hidden_data": [], "metadata": {"exif": "ARG:sample\n"}, "next_steps": [], "recommended_tools": [], "steganography_results": []}, "success": true}
+ },
+ {
+  "name": "non-string file argument errors",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "query": "",
+  "body": {"file_path": 123},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_type": "comprehensive", "file_info": {"error": "expected str, bytes or os.PathLike object, not int"}, "file_path": 123, "hidden_data": [{"error": "expected str, bytes or os.PathLike object, not int", "tool": "binwalk"}, {"error": "expected str, bytes or os.PathLike object, not int", "tool": "strings"}], "metadata": {"exif_error": "expected str, bytes or os.PathLike object, not int"}, "next_steps": [], "recommended_tools": [], "steganography_results": [{"error": "expected str, bytes or os.PathLike object, not int", "tool": "steghide"}, {"error": "expected str, bytes or os.PathLike object, not int", "tool": "zsteg"}, {"error": "expected str, bytes or os.PathLike object, not int", "tool": "outguess"}]}, "success": true}
+ },
+ {
+  "name": "embedded null argument errors",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "query": "",
+  "body": {"file_path": "bad\u0000path"},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_type": "comprehensive", "file_info": {"error": "embedded null byte"}, "file_path": "bad\u0000path", "hidden_data": [{"error": "embedded null byte", "tool": "binwalk"}, {"error": "embedded null byte", "tool": "strings"}], "metadata": {"exif_error": "embedded null byte"}, "next_steps": [], "recommended_tools": [], "steganography_results": [{"error": "embedded null byte", "tool": "steghide"}, {"error": "embedded null byte", "tool": "zsteg"}, {"error": "embedded null byte", "tool": "outguess"}]}, "success": true}
+ },
+ {
+  "name": "strings output capped at twenty",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "query": "",
+  "body": {"file_path": "flag0\nflag1\nflag2\nflag3\nflag4\nflag5\nflag6\nflag7\nflag8\nflag9\nflag10\nflag11\nflag12\nflag13\nflag14\nflag15\nflag16\nflag17\nflag18\nflag19\nflag20\nflag21\nflag22\nflag23", "extract_hidden": false, "check_steganography": false},
+  "ignore": [],
+  "status": 200,
+  "response": {"analysis": {"analysis_type": "comprehensive", "file_info": {"error": "[Errno 2] No such file or directory: 'file'"}, "file_path": "flag0\nflag1\nflag2\nflag3\nflag4\nflag5\nflag6\nflag7\nflag8\nflag9\nflag10\nflag11\nflag12\nflag13\nflag14\nflag15\nflag16\nflag17\nflag18\nflag19\nflag20\nflag21\nflag22\nflag23", "hidden_data": [{"interesting_strings": ["ARG:flag0", "flag1", "flag2", "flag3", "flag4", "flag5", "flag6", "flag7", "flag8", "flag9", "flag10", "flag11", "flag12", "flag13", "flag14", "flag15", "flag16", "flag17", "flag18", "flag19"], "tool": "strings"}], "metadata": {"exif": "ARG:flag0\nflag1\nflag2\nflag3\nflag4\nflag5\nflag6\nflag7\nflag8\nflag9\nflag10\nflag11\nflag12\nflag13\nflag14\nflag15\nflag16\nflag17\nflag18\nflag19\nflag20\nflag21\nflag22\nflag23\n"}, "next_steps": [], "recommended_tools": [], "steganography_results": []}, "success": true}
+ },
+ {
+  "name": "array body has no get",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "query": "",
+  "body": [1],
+  "ignore": [],
+  "status": 500,
+  "response": {"error": "Server error: 'list' object has no attribute 'get'"}
+ }
+]

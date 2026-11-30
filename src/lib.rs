@@ -32,6 +32,8 @@ pub struct App {
     pub processes: process::Registry,
     pub tools: tools::Registry,
     pub files: files::Files,
+    pub pool: routes::proc::Pool,
+    pub recovery: routes::errors::Recovery,
     pub start: Instant,
 }
 
@@ -48,6 +50,8 @@ impl App {
         Self {
             cache,
             files,
+            pool: routes::proc::Pool::default(),
+            recovery: routes::errors::Recovery::default(),
             telemetry: telemetry::Telemetry::default(),
             processes: process::Registry::default(),
             tools: tools::Registry::load(specs),

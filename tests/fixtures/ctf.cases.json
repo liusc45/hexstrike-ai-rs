@@ -1,0 +1,342 @@
+[
+ {
+  "name": "empty body requires a challenge name",
+  "method": "POST",
+  "route": "/api/ctf/create-challenge-workflow",
+  "body": {}
+ },
+ {
+  "name": "null name fails validation",
+  "method": "POST",
+  "route": "/api/ctf/create-challenge-workflow",
+  "body": {
+   "name": null
+  }
+ },
+ {
+  "name": "named challenge fails constructor",
+  "method": "POST",
+  "route": "/api/ctf/create-challenge-workflow",
+  "body": {
+   "name": "demo",
+   "category": "misc",
+   "description": "puzzle"
+  }
+ },
+ {
+  "name": "empty body requires a challenge name",
+  "method": "POST",
+  "route": "/api/ctf/auto-solve-challenge",
+  "body": {}
+ },
+ {
+  "name": "null name fails validation",
+  "method": "POST",
+  "route": "/api/ctf/auto-solve-challenge",
+  "body": {
+   "name": null
+  }
+ },
+ {
+  "name": "named challenge fails constructor",
+  "method": "POST",
+  "route": "/api/ctf/auto-solve-challenge",
+  "body": {
+   "name": "demo",
+   "category": "misc",
+   "description": "puzzle"
+  }
+ },
+ {
+  "name": "empty body requires challenges",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "body": {}
+ },
+ {
+  "name": "empty challenge list fails validation",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "body": {
+   "challenges": []
+  }
+ },
+ {
+  "name": "valid challenge fails constructor before scoring",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "body": {
+   "challenges": [
+    {
+     "name": "demo"
+    }
+   ],
+   "team_skills": {
+    "Ada": [
+     "misc"
+    ]
+   }
+  }
+ },
+ {
+  "name": "invalid challenge item has no get",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "body": {
+   "challenges": [
+    null
+   ]
+  }
+ },
+ {
+  "name": "noniterable challenges",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "body": {
+   "challenges": true
+  }
+ },
+ {
+  "name": "iterating object yields string keys",
+  "method": "POST",
+  "route": "/api/ctf/team-strategy",
+  "body": {
+   "challenges": {
+    "demo": 1
+   }
+  }
+ },
+ {
+  "name": "empty body requires cipher text",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {}
+ },
+ {
+  "name": "null cipher text fails validation",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": null
+  }
+ },
+ {
+  "name": "unknown uppercase hex and base64",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "Fa Ce"
+  }
+ },
+ {
+  "name": "base64 padding and final newline",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "TW E=\n"
+  }
+ },
+ {
+  "name": "case expansion and first tied maximum",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "ßéé",
+   "cipher_type": "caesar"
+  }
+ },
+ {
+  "name": "vigenere frequency and RSA hint",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "BAAB",
+   "cipher_type": "vigenere",
+   "additional_info": "RSA"
+  }
+ },
+ {
+  "name": "rsa type and vigenere hint",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "123",
+   "cipher_type": "rsa",
+   "additional_info": "Vigenere"
+  }
+ },
+ {
+  "name": "caesar without letters",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "...",
+   "cipher_type": "caesar"
+  }
+ },
+ {
+  "name": "large alphabet excludes substitution heuristic",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "ABCDEFGHIJKLMNOPQRSTUVWXYZ012"
+  }
+ },
+ {
+  "name": "null type overrides default",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "ABC",
+   "cipher_type": null
+  }
+ },
+ {
+  "name": "wrong cipher text type",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": 123
+  }
+ },
+ {
+  "name": "wrong additional info type",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "ABC",
+   "additional_info": []
+  }
+ },
+ {
+  "name": "substitution frequency insertion order",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "BABA",
+   "cipher_type": "substitution"
+  }
+ },
+ {
+  "name": "32 character hash",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "ffffffffffffffff\n1111111111111111"
+  }
+ },
+ {
+  "name": "40 character hash",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "ffffffffffffffffffff\n11111111111111111111"
+  }
+ },
+ {
+  "name": "64 character hash",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "ffffffffffffffffffffffffffffffff\n11111111111111111111111111111111"
+  }
+ },
+ {
+  "name": "128 character hash",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver",
+  "body": {
+   "cipher_text": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\n1111111111111111111111111111111111111111111111111111111111111111"
+  }
+ },
+ {
+  "name": "Python letter categories exclude combining marks and numerals",
+  "body": {
+   "cipher_text": "ְְⅠⅠa",
+   "cipher_type": "caesar"
+  },
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver"
+ },
+ {
+  "name": "case folding uses reference Unicode version",
+  "body": {
+   "cipher_text": "ƛƛ́",
+   "cipher_type": "substitution"
+  },
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver"
+ },
+ {
+  "name": "absent JSON request body",
+  "method": "POST",
+  "route": "/api/ctf/cryptography-solver"
+ },
+ {
+  "name": "empty body requires file path",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "body": {}
+ },
+ {
+  "name": "null path fails validation",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "body": {
+   "file_path": null
+  }
+ },
+ {
+  "name": "default tools and interesting strings",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "body": {
+   "file_path": "/sample/key file with 'quote'"
+  }
+ },
+ {
+  "name": "optional tools disabled",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "body": {
+   "file_path": "sample",
+   "analysis_type": null,
+   "extract_hidden": null,
+   "check_steganography": []
+  }
+ },
+ {
+  "name": "non-string file argument errors",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "body": {
+   "file_path": 123
+  }
+ },
+ {
+  "name": "embedded null argument errors",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "body": {
+   "file_path": "bad\u0000path"
+  }
+ },
+ {
+  "name": "strings output capped at twenty",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "body": {
+   "file_path": "flag0\nflag1\nflag2\nflag3\nflag4\nflag5\nflag6\nflag7\nflag8\nflag9\nflag10\nflag11\nflag12\nflag13\nflag14\nflag15\nflag16\nflag17\nflag18\nflag19\nflag20\nflag21\nflag22\nflag23",
+   "extract_hidden": false,
+   "check_steganography": false
+  }
+ },
+ {
+  "name": "array body has no get",
+  "method": "POST",
+  "route": "/api/ctf/forensics-analyzer",
+  "body": [
+   1
+  ]
+ }
+]

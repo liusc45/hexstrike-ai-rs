@@ -1,0 +1,172 @@
+[
+ {
+  "name": "empty_object",
+  "method": "POST",
+  "route": "/api/visual/vulnerability-card",
+  "query": "",
+  "body": {},
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "No data provided"
+  }
+ },
+ {
+  "name": "absent_body",
+  "method": "POST",
+  "route": "/api/visual/vulnerability-card",
+  "query": "",
+  "body": null,
+  "ignore": [],
+  "status": 500,
+  "response": {
+   "error": "Server error: 400 Bad Request: The browser (or proxy) sent a request that this server could not understand."
+  }
+ },
+ {
+  "name": "valid_input_missing_engine_method",
+  "method": "POST",
+  "route": "/api/visual/vulnerability-card",
+  "query": "",
+  "body": {
+   "title": "Example finding",
+   "severity": "high",
+   "cvss_score": 8.1
+  },
+  "ignore": [],
+  "status": 500,
+  "response": {
+   "error": "Server error: type object 'ModernVisualEngine' has no attribute 'render_vulnerability_card'"
+  }
+ },
+ {
+  "name": "empty_object",
+  "method": "POST",
+  "route": "/api/visual/summary-report",
+  "query": "",
+  "body": {},
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "No data provided"
+  }
+ },
+ {
+  "name": "absent_body",
+  "method": "POST",
+  "route": "/api/visual/summary-report",
+  "query": "",
+  "body": null,
+  "ignore": [],
+  "status": 500,
+  "response": {
+   "error": "Server error: 400 Bad Request: The browser (or proxy) sent a request that this server could not understand."
+  }
+ },
+ {
+  "name": "valid_input_missing_engine_method",
+  "method": "POST",
+  "route": "/api/visual/summary-report",
+  "query": "",
+  "body": {
+   "target": "example.test",
+   "vulnerabilities": [
+    {
+     "severity": "high"
+    }
+   ],
+   "tools_used": [
+    "nmap"
+   ],
+   "execution_time": 1.5
+  },
+  "ignore": [],
+  "status": 500,
+  "response": {
+   "error": "Server error: 'ModernVisualEngine' object has no attribute 'create_summary_report'"
+  }
+ },
+ {
+  "name": "empty_object",
+  "method": "POST",
+  "route": "/api/visual/tool-output",
+  "query": "",
+  "body": {},
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "Tool and output data required"
+  }
+ },
+ {
+  "name": "absent_body",
+  "method": "POST",
+  "route": "/api/visual/tool-output",
+  "query": "",
+  "body": null,
+  "ignore": [],
+  "status": 500,
+  "response": {
+   "error": "Server error: 400 Bad Request: The browser (or proxy) sent a request that this server could not understand."
+  }
+ },
+ {
+  "name": "valid_input_missing_engine_method",
+  "method": "POST",
+  "route": "/api/visual/tool-output",
+  "query": "",
+  "body": {
+   "tool": "nmap",
+   "output": "ARG:example.test"
+  },
+  "ignore": [],
+  "status": 500,
+  "response": {
+   "error": "Server error: type object 'ModernVisualEngine' has no attribute 'format_tool_output'"
+  }
+ },
+ {
+  "name": "missing_tool",
+  "method": "POST",
+  "route": "/api/visual/tool-output",
+  "query": "",
+  "body": {
+   "output": "found"
+  },
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "Tool and output data required"
+  }
+ },
+ {
+  "name": "missing_output",
+  "method": "POST",
+  "route": "/api/visual/tool-output",
+  "query": "",
+  "body": {
+   "tool": "nmap"
+  },
+  "ignore": [],
+  "status": 400,
+  "response": {
+   "error": "Tool and output data required"
+  }
+ },
+ {
+  "name": "present_null_fields",
+  "method": "POST",
+  "route": "/api/visual/tool-output",
+  "query": "",
+  "body": {
+   "tool": null,
+   "output": null,
+   "success": false
+  },
+  "ignore": [],
+  "status": 500,
+  "response": {
+   "error": "Server error: type object 'ModernVisualEngine' has no attribute 'format_tool_output'"
+  }
+ }
+]

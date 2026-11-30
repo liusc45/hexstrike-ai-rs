@@ -1,0 +1,100 @@
+[
+  {
+    "name": "empty_object",
+    "method": "POST",
+    "route": "/api/visual/vulnerability-card",
+    "body": {}
+  },
+  {
+    "name": "absent_body",
+    "method": "POST",
+    "route": "/api/visual/vulnerability-card",
+    "body": null
+  },
+  {
+    "name": "valid_input_missing_engine_method",
+    "method": "POST",
+    "route": "/api/visual/vulnerability-card",
+    "body": {
+      "title": "Example finding",
+      "severity": "high",
+      "cvss_score": 8.1
+    }
+  },
+  {
+    "name": "empty_object",
+    "method": "POST",
+    "route": "/api/visual/summary-report",
+    "body": {}
+  },
+  {
+    "name": "absent_body",
+    "method": "POST",
+    "route": "/api/visual/summary-report",
+    "body": null
+  },
+  {
+    "name": "valid_input_missing_engine_method",
+    "method": "POST",
+    "route": "/api/visual/summary-report",
+    "body": {
+      "target": "example.test",
+      "vulnerabilities": [
+        {
+          "severity": "high"
+        }
+      ],
+      "tools_used": [
+        "nmap"
+      ],
+      "execution_time": 1.5
+    }
+  },
+  {
+    "name": "empty_object",
+    "method": "POST",
+    "route": "/api/visual/tool-output",
+    "body": {}
+  },
+  {
+    "name": "absent_body",
+    "method": "POST",
+    "route": "/api/visual/tool-output",
+    "body": null
+  },
+  {
+    "name": "valid_input_missing_engine_method",
+    "method": "POST",
+    "route": "/api/visual/tool-output",
+    "body": {
+      "tool": "nmap",
+      "output": "ARG:example.test"
+    }
+  },
+  {
+    "name": "missing_tool",
+    "method": "POST",
+    "route": "/api/visual/tool-output",
+    "body": {
+      "output": "found"
+    }
+  },
+  {
+    "name": "missing_output",
+    "method": "POST",
+    "route": "/api/visual/tool-output",
+    "body": {
+      "tool": "nmap"
+    }
+  },
+  {
+    "name": "present_null_fields",
+    "method": "POST",
+    "route": "/api/visual/tool-output",
+    "body": {
+      "tool": null,
+      "output": null,
+      "success": false
+    }
+  }
+]
