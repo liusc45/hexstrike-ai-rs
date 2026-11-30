@@ -112,10 +112,7 @@ impl Files {
 
     pub fn payload(&self, body: &Value) -> Result<Value, Value> {
         let kind = text(body, "type", "buffer");
-        let size = match requested_size(body) {
-            Ok(size) => size,
-            Err(error) => return Err(error),
-        };
+        let size = requested_size(body)?;
         let pattern = text(body, "pattern", "A");
         let filename = match body.get("filename").and_then(Value::as_str) {
             Some(name) if !name.is_empty() => name.to_string(),
