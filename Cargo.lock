@@ -254,6 +254,7 @@ dependencies = [
  "jiff",
  "libc",
  "proptest",
+ "rustix",
  "serde",
  "serde_json",
  "sysinfo",

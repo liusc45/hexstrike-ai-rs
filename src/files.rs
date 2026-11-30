@@ -1,9 +1,20 @@
 use std::{
-    fs,
+    ffi::{CStr, OsStr},
+    fs::{self, File},
+    io::Write,
+    os::{
+        fd::{AsFd, BorrowedFd, OwnedFd},
+        unix::ffi::OsStrExt,
+    },
     path::{Component, Path, PathBuf},
+    sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use rustix::{
+    fs::{AtFlags, Dir, FileType, Mode, OFlags, Stat, mkdirat, open, openat, statat, unlinkat},
+    io::Errno,
+};
 use serde_json::{Value, json};
 
 const MAX_FILE_SIZE: usize = 100 * 1024 * 1024;
@@ -13,100 +24,112 @@ const ALPHANUMERIC: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 #[derive(Clone)]
 pub struct Files {
     base: PathBuf,
-    real_base: PathBuf,
+    root: Result<Arc<OwnedFd>, Errno>,
 }
 
 impl Files {
     pub fn new(base: PathBuf) -> Self {
         let _ = fs::create_dir_all(&base);
-        let real_base = fs::canonicalize(&base).unwrap_or_else(|_| base.clone());
-        Self { base, real_base }
+        let root = open(&base, dir_flags(), Mode::empty()).map(Arc::new);
+        Self { base, root }
     }
 
     pub fn create(&self, name: &str, content: &str, _binary: bool) -> Value {
-        let Ok(path) = self.resolve(name) else {
-            return denied();
-        };
         if content.len() > MAX_FILE_SIZE {
             return failure(format!("File size exceeds {MAX_FILE_SIZE} bytes"));
         }
-        let written = path
-            .parent()
-            .map(fs::create_dir_all)
-            .transpose()
-            .and_then(|_| fs::write(&path, content));
-        match written {
-            Ok(()) => json!({
-                "success": true,
-                "path": path.to_string_lossy(),
-                "size": content.chars().count(),
-            }),
-            Err(error) => failure(error.to_string()),
+        match self.write(name, content, OFlags::CREATE) {
+            Ok(path) => json!({"success": true, "path": path, "size": content.chars().count()}),
+            Err(error) => error,
         }
     }
 
     pub fn modify(&self, name: &str, content: &str, append: bool) -> Value {
-        let Ok(path) = self.resolve(name) else {
-            return denied();
-        };
-        if !path.is_file() {
-            return failure("File does not exist");
-        }
-        let written = if append {
-            use std::io::Write;
-            fs::OpenOptions::new()
-                .append(true)
-                .open(&path)
-                .and_then(|mut file| file.write_all(content.as_bytes()))
+        let flags = if append {
+            OFlags::APPEND
         } else {
-            fs::write(&path, content)
+            OFlags::empty()
         };
-        match written {
-            Ok(()) => json!({"success": true, "path": path.to_string_lossy()}),
-            Err(error) => failure(error.to_string()),
+        match self.write(name, content, flags) {
+            Ok(path) => json!({"success": true, "path": path}),
+            Err(error) => error,
         }
     }
 
+    fn write(&self, name: &str, content: &str, flags: OFlags) -> Result<String, Value> {
+        let path = relative_path(name)?;
+        let create = flags.contains(OFlags::CREATE);
+        let fd = self
+            .parent(&path, create)
+            .and_then(|(dir, name)| {
+                #[cfg(test)]
+                if let Some(hook) = tests::AFTER_OPEN_PARENT.take() {
+                    hook();
+                }
+                openat(
+                    dir,
+                    name,
+                    flags | OFlags::WRONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NONBLOCK,
+                    Mode::from_raw_mode(0o666),
+                )
+            })
+            .map_err(|err| file_error(err, create))?;
+        let mut file = File::from(fd);
+        if !file.metadata().map_err(failure)?.is_file() {
+            return Err(failure("File does not exist"));
+        }
+        if !flags.contains(OFlags::APPEND) {
+            file.set_len(0).map_err(failure)?;
+        }
+        file.write_all(content.as_bytes()).map_err(failure)?;
+        Ok(self.base.join(path).to_string_lossy().into_owned())
+    }
+
     pub fn delete(&self, name: &str) -> Value {
-        let Ok(path) = self.resolve(name) else {
+        let Ok(path) = relative_path(name) else {
             return denied();
         };
-        if path == self.base || fs::canonicalize(&path).is_ok_and(|real| real == self.real_base) {
+        if path.file_name().is_none() {
             return denied();
         }
-        let removed = if path.is_dir() {
-            fs::remove_dir_all(&path)
-        } else if path.exists() {
-            fs::remove_file(&path)
-        } else {
-            return failure("File does not exist");
-        };
-        match removed {
+        match self
+            .parent(&path, false)
+            .and_then(|(dir, name)| remove(dir.as_fd(), name))
+        {
             Ok(()) => json!({"success": true}),
-            Err(error) => failure(error.to_string()),
+            Err(err) => file_error(err, false),
         }
     }
 
     pub fn list(&self, directory: &str) -> Value {
-        let Ok(path) = self.resolve(directory) else {
+        let Ok(path) = relative_path(directory) else {
             return denied();
         };
-        let Ok(entries) = fs::read_dir(&path) else {
-            return failure("Directory does not exist");
+        let mut entries = match self.directory(&path, false).and_then(Dir::new) {
+            Ok(entries) => entries,
+            Err(Errno::LOOP) => return denied(),
+            Err(_) => return failure("Directory does not exist"),
         };
-        let files: Vec<Value> = entries
-            .flatten()
-            .map(|entry| {
-                let metadata = entry.metadata().ok();
-                let is_dir = metadata.as_ref().is_some_and(|meta| meta.is_dir());
-                json!({
-                    "name": entry.file_name().to_string_lossy(),
-                    "type": if is_dir { "directory" } else { "file" },
-                    "size": metadata.as_ref().filter(|_| !is_dir).map_or(0, |meta| meta.len()),
-                    "modified": metadata.as_ref().and_then(|meta| meta.modified().ok()).map_or_else(String::new, iso),
-                })
-            })
-            .collect();
+        let mut files = Vec::new();
+        while let Some(entry) = entries.next() {
+            let Ok(entry) = entry else { continue };
+            let Some(name) = entry_name(entry.file_name()) else {
+                continue;
+            };
+            let metadata = entries
+                .fd()
+                .and_then(|fd| statat(fd, name, AtFlags::SYMLINK_NOFOLLOW))
+                .ok();
+            let is_dir = metadata
+                .as_ref()
+                .is_some_and(|m| file_type(m) == FileType::Directory);
+            files.push(json!({
+                "name": name.to_string_lossy(),
+                "type": if is_dir { "directory" } else { "file" },
+                "size": metadata.as_ref().filter(|_| !is_dir).map_or(0, |m| m.st_size),
+                "modified": metadata.as_ref().and_then(modified).map_or_else(String::new, crate::envelope::iso),
+            }));
+        }
         json!({"success": true, "files": files})
     }
 
@@ -153,49 +176,114 @@ impl Files {
         Ok(result)
     }
 
-    fn resolve(&self, name: &str) -> Result<PathBuf, ()> {
-        let mut path = self.base.clone();
-        let mut depth = 0usize;
-        for component in Path::new(name).components() {
-            match component {
-                Component::Normal(part) => {
-                    depth += 1;
-                    path.push(part);
+    fn parent<'a>(&self, path: &'a Path, create: bool) -> Result<(OwnedFd, &'a OsStr), Errno> {
+        let parent = self.directory(path.parent().unwrap_or(Path::new("")), create)?;
+        Ok((parent, path.file_name().unwrap_or(OsStr::new("."))))
+    }
+
+    fn directory(&self, path: &Path, create: bool) -> Result<OwnedFd, Errno> {
+        let root = self.root.as_ref().map_err(|err| *err)?;
+        let mut dir = open_dir(root.as_fd(), OsStr::new("."))?;
+        for name in path {
+            dir = match open_dir(dir.as_fd(), name) {
+                Err(Errno::NOENT) if create => {
+                    match mkdirat(&dir, name, Mode::from_raw_mode(0o777)) {
+                        Ok(()) | Err(Errno::EXIST) => {}
+                        Err(err) => return Err(err),
+                    }
+                    open_dir(dir.as_fd(), name)?
                 }
-                Component::CurDir => {}
-                Component::ParentDir => {
-                    depth = depth.checked_sub(1).ok_or(())?;
-                    path.pop();
-                }
-                _ => return Err(()),
-            }
+                result => result?,
+            };
         }
-        let mut prefix = self.base.clone();
-        for component in path
-            .strip_prefix(&self.base)
-            .unwrap_or(Path::new(""))
-            .components()
+        Ok(dir)
+    }
+}
+
+fn relative_path(name: &str) -> Result<PathBuf, Value> {
+    let mut path = PathBuf::new();
+    for component in Path::new(name).components() {
+        match component {
+            Component::Normal(part) => path.push(part),
+            Component::CurDir => {}
+            Component::ParentDir if path.pop() => {}
+            _ => return Err(denied()),
+        }
+    }
+    Ok(path)
+}
+
+fn dir_flags() -> OFlags {
+    OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC
+}
+
+fn open_dir(parent: BorrowedFd<'_>, name: &OsStr) -> Result<OwnedFd, Errno> {
+    openat(parent, name, dir_flags(), Mode::empty()).map_err(|err| {
+        if err == Errno::NOTDIR
+            && statat(parent, name, AtFlags::SYMLINK_NOFOLLOW)
+                .is_ok_and(|stat| file_type(&stat) == FileType::Symlink)
         {
-            prefix.push(component);
-            if fs::symlink_metadata(&prefix).is_ok_and(|meta| meta.is_symlink()) {
-                return Err(());
-            }
-        }
-        let mut ancestor = path.as_path();
-        let real = loop {
-            match fs::canonicalize(ancestor) {
-                Ok(real) => break real.join(path.strip_prefix(ancestor).unwrap_or(Path::new(""))),
-                Err(_) => match ancestor.parent() {
-                    Some(parent) => ancestor = parent,
-                    None => break path.clone(),
-                },
-            }
-        };
-        if real.starts_with(&self.real_base) {
-            Ok(path)
+            Errno::LOOP
         } else {
-            Err(())
+            err
         }
+    })
+}
+
+fn entry_name(name: &CStr) -> Option<&OsStr> {
+    match name.to_bytes() {
+        b"." | b".." => None,
+        bytes => Some(OsStr::from_bytes(bytes)),
+    }
+}
+
+fn file_type(stat: &Stat) -> FileType {
+    FileType::from_raw_mode(stat.st_mode)
+}
+
+fn modified(stat: &Stat) -> Option<SystemTime> {
+    jiff::Timestamp::new(stat.st_mtime, stat.st_mtime_nsec.try_into().ok()?)
+        .ok()?
+        .try_into()
+        .ok()
+}
+
+fn remove(parent: BorrowedFd<'_>, name: &OsStr) -> Result<(), Errno> {
+    match file_type(&statat(parent, name, AtFlags::SYMLINK_NOFOLLOW)?) {
+        FileType::Symlink => return Err(Errno::LOOP),
+        FileType::Directory => {}
+        _ => return unlinkat(parent, name, AtFlags::empty()),
+    }
+    let mut stack = vec![(name.to_owned(), Dir::new(open_dir(parent, name)?)?)];
+    while let Some((_, dir)) = stack.last_mut() {
+        if let Some(entry) = dir.next().transpose()? {
+            let Some(name) = entry_name(entry.file_name()) else {
+                continue;
+            };
+            let fd = dir.fd()?;
+            if file_type(&statat(fd, name, AtFlags::SYMLINK_NOFOLLOW)?) == FileType::Directory {
+                let child = Dir::new(open_dir(fd, name)?)?;
+                stack.push((name.to_owned(), child));
+            } else {
+                unlinkat(fd, name, AtFlags::empty())?;
+            }
+        } else {
+            let (name, _) = stack.pop().unwrap();
+            let fd = match stack.last() {
+                Some((_, dir)) => dir.fd()?,
+                None => parent,
+            };
+            unlinkat(fd, name, AtFlags::REMOVEDIR)?;
+        }
+    }
+    Ok(())
+}
+
+fn file_error(err: Errno, create: bool) -> Value {
+    match err {
+        Errno::LOOP => denied(),
+        Errno::NOENT | Errno::NOTDIR | Errno::ISDIR if !create => failure("File does not exist"),
+        _ => failure(err),
     }
 }
 
@@ -231,14 +319,47 @@ fn epoch() -> u64 {
         .unwrap_or(0)
 }
 
-fn iso(time: SystemTime) -> String {
-    crate::envelope::iso(time)
-}
-
 fn denied() -> Value {
     failure("Path escapes the files directory")
 }
 
 fn failure(error: impl std::fmt::Display) -> Value {
     json!({"success": false, "error": error.to_string()})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{cell::Cell, os::unix::fs::symlink};
+
+    thread_local! {
+        pub(super) static AFTER_OPEN_PARENT: Cell<Option<Box<dyn FnOnce()>>> = const { Cell::new(None) };
+    }
+
+    #[test]
+    fn swapping_parent_before_leaf_open_cannot_redirect_create() {
+        let scratch =
+            std::env::temp_dir().join(format!("hexstrike-parent-swap-{}", std::process::id()));
+        fs::create_dir(&scratch).unwrap();
+        let base = scratch.join("files");
+        let outside = scratch.join("outside");
+        let files = Files::new(base.clone());
+        fs::create_dir(base.join("parent")).unwrap();
+        fs::create_dir(&outside).unwrap();
+        AFTER_OPEN_PARENT.set(Some(Box::new({
+            let base = base.clone();
+            let outside = outside.clone();
+            move || {
+                fs::rename(base.join("parent"), base.join("original")).unwrap();
+                symlink(outside, base.join("parent")).unwrap();
+            }
+        })));
+        assert_eq!(files.create("parent/note", "hello", false)["success"], true);
+        assert_eq!(
+            fs::read_to_string(base.join("original/note")).unwrap(),
+            "hello"
+        );
+        assert!(fs::read_dir(outside).unwrap().next().is_none());
+        fs::remove_dir_all(scratch).unwrap();
+    }
 }
