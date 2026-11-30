@@ -79,7 +79,8 @@ The server listens on `127.0.0.1:8888`. If that port is already taken:
 |---|---|
 | `--host` | Bind address. Default `127.0.0.1`. `localhost` and `::1` work. Any other host refuses to start unless a token is set. |
 | `--port` | Port. Default `8888`. |
-| `--token` | Required together with a non-loopback `--host`. `HEXSTRIKE_TOKEN` does the same. The token is a startup gate. Requests are not checked against it yet. |
+| `--token` | Required together with a non-loopback `--host`. `HEXSTRIKE_TOKEN` does the same. When a token is set, every route except `/health` needs `Authorization: Bearer <token>` and answers 401 without it. |
+| `--timeout` | Limit for one command, in seconds, from 1 to 3600. Default 300. `HEXSTRIKE_COMMAND_TIMEOUT` does the same. |
 | `--allow-shell` | Enables `POST /api/command`. Without it the route answers 403. |
 
 `HEXSTRIKE_HOST` and `HEXSTRIKE_PORT` do the same. A flag wins over the variable. The process exits 0 on SIGTERM and on Ctrl-C.
@@ -188,7 +189,7 @@ Network and web tools whose route was compiled still work the same way: `nmap_sc
 
 ## Security
 
-- The server binds to loopback by default. A non-loopback `--host` will not start unless `HEXSTRIKE_TOKEN` or `--token` is set. That check is only at startup. The token is not enforced on each request yet, so do not treat it as authentication.
+- The server binds to loopback by default. A non-loopback `--host` will not start unless `HEXSTRIKE_TOKEN` or `--token` is set. When a token is set, every route except `/health` needs `Authorization: Bearer <token>` and answers 401 without it. It is a shared secret, not user accounts.
 - The MCP client refuses a server URL that is not `http` or `https`, and it does not follow redirects.
 - With `--allow-shell`, an agent can run shell commands as the user who started the server.
 - Run it where that is acceptable: a test VM, or a machine you control.
