@@ -1,0 +1,14 @@
+FROM alpine:3.21
+ARG TARGETARCH
+ARG VERSION
+LABEL org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.source="https://github.com/liusc45/hexstrike-ai-rs"
+RUN apk add --no-cache ca-certificates && \
+    addgroup -S -g 10001 hexstrike && adduser -S -u 10001 -G hexstrike hexstrike
+COPY dist/linux/${TARGETARCH}/hexstrike /usr/local/bin/hexstrike
+USER 10001
+EXPOSE 8888
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8888/health"]
+ENTRYPOINT ["hexstrike"]
+CMD ["serve", "--host", "0.0.0.0"]

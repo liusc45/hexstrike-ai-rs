@@ -1,6 +1,6 @@
 # HexStrike AI migration to Rust
 
-As of 2026-11-29, the Rust renderer passes all **1,693 parameter vectors for 75 of 90 tool routes**. The remaining 15 return HTTP 501. End-to-end HTTP parity, branch coverage and performance are still unmeasured. The cutover decision concerns the existing Python MCP client talking to `hexstrike serve` on loopback. A Rust MCP is a separate, optional decision.
+As of 2026-11-29 this is a Rust (axum) fork of [0x4m4/hexstrike-ai](https://github.com/0x4m4/hexstrike-ai). The renderer matches the original handlers on **1,844 vectors for 75 of 90 tool routes**. A stub-tool run against the real Python server on the same payloads returned **1,762 identical envelopes and 0 unexplained differences**. The other 15 tool routes, and the in-process visual, intelligence, bug bounty, AI and vuln-intel families, answer HTTP 501. `/api/command` is off unless the process is started with `--allow-shell`. Python stays authoritative on `127.0.0.1:8888` until cutover is approved.
 
 ## 1. Codebase audit, legacy census and latent bugs
 

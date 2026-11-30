@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -71,6 +72,12 @@ def stub_dir(specs, golden):
     return directory, sorted(names)
 
 
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
 def awkward(params):
     return any(value == AWKWARD for value in params.values())
 
@@ -134,13 +141,14 @@ def main():
     for name in ("python", "rust"):
         os.mkdir(os.path.join(work, name))
     env = dict(os.environ, PATH=path, PYTHONPATH=repo)
+    ports = {name: free_port() for name in ("python", "rust")}
     servers = {
-        "python": subprocess.Popen([options.python, "-c", "import hexstrike_server as s; s.app.run(host='127.0.0.1', port=8898)"],
+        "python": subprocess.Popen([options.python, "-c", f"import hexstrike_server as s; s.app.run(host='127.0.0.1', port={ports['python']})"],
                                    cwd=os.path.join(work, "python"), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
-        "rust": subprocess.Popen([os.path.abspath(options.rust), "serve", "--port", "8899"], cwd=os.path.join(work, "rust"), env=env,
+        "rust": subprocess.Popen([os.path.abspath(options.rust), "serve", "--host", "127.0.0.1", "--port", str(ports["rust"])], cwd=os.path.join(work, "rust"), env=env,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
     }
-    bases = {"python": "http://127.0.0.1:8898", "rust": "http://127.0.0.1:8899"}
+    bases = {name: f"http://127.0.0.1:{port}" for name, port in ports.items()}
     verdicts = {"same": 0}
     examples = []
     try:

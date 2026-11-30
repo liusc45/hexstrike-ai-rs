@@ -30,7 +30,7 @@ impl Default for Config {
 pub fn parse(args: &[String]) -> Result<Command, String> {
     match args.first().map(String::as_str) {
         Some("mcp") => return Ok(Command::Mcp),
-        Some(other) if other != "serve" => {
+        Some(other) if other != "serve" && !other.starts_with('-') => {
             return Err(format!("unknown command '{other}' (expected: serve, mcp)"));
         }
         _ => {}
@@ -105,8 +105,24 @@ mod tests {
         assert_eq!(config.port, 9000);
         assert!(config.allow_shell);
         assert!(matches!(parse(&flags(&["mcp"])), Ok(Command::Mcp)));
-        assert!(parse(&flags(&["--port"])).is_err());
-        assert!(parse(&flags(&["--port", "x"])).is_err());
+        assert_eq!(
+            parse(&flags(&["--port"])).unwrap_err(),
+            "--port needs a value"
+        );
+        assert_eq!(
+            parse(&flags(&["--port", "x"])).unwrap_err(),
+            "--port must be a number, got 'x'"
+        );
         assert!(parse(&flags(&["wat"])).is_err());
+    }
+
+    #[test]
+    fn leading_flags_default_to_serve() {
+        let Command::Serve(config) = parse(&flags(&["--port", "9000"])).unwrap() else {
+            panic!()
+        };
+        assert_eq!(config.port, 9000);
+        assert_eq!(config.host, "127.0.0.1");
+        assert!(!config.allow_shell);
     }
 }

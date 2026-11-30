@@ -41,6 +41,9 @@ pub fn tokenize(input: &str) -> Result<Tokenized, TokenizeError> {
                             }
                             None => return Err(TokenizeError::TrailingBackslash),
                         },
+                        Some(found @ ('$' | '`')) => {
+                            return Ok(Tokenized::NeedsShell(found.to_string()));
+                        }
                         Some(x) => current.push(x),
                         None => return Err(TokenizeError::UnbalancedQuote),
                     }
@@ -54,12 +57,14 @@ pub fn tokenize(input: &str) -> Result<Tokenized, TokenizeError> {
                 }
                 None => return Err(TokenizeError::TrailingBackslash),
             },
-            ' ' | '\t' | '\n' => {
+            ' ' | '\t' => {
                 if started {
                     args.push(std::mem::take(&mut current));
                     started = false;
                 }
             }
+            '\n' => return Ok(Tokenized::NeedsShell("\n".into())),
+            '#' if !started => return Ok(Tokenized::NeedsShell("#".into())),
             '~' if !started => return Ok(Tokenized::NeedsShell('~'.into())),
             '|' | '&' | ';' | '<' | '>' | '(' | ')' | '$' | '`' | '*' | '?' | '[' => {
                 return Ok(Tokenized::NeedsShell(c.to_string()));
@@ -107,18 +112,32 @@ mod tests {
 
     #[test]
     fn only_ascii_whitespace_separates_words_like_bin_sh() {
-        assert_eq!(args("a\u{a0}b c\td\ne"), vec!["a\u{a0}b", "c", "d", "e"]);
+        assert_eq!(args("a\u{a0}b c\td"), vec!["a\u{a0}b", "c", "d"]);
         assert_eq!(args("a\u{2003}b"), vec!["a\u{2003}b"]);
     }
 
     #[test]
     fn quoted_operators_stay_literal() {
         assert_eq!(args("echo 'a|b' \"c;d\""), vec!["echo", "a|b", "c;d"]);
+        assert_eq!(args("echo a#b"), vec!["echo", "a#b"]);
+        assert_eq!(args("echo \"\\$HOME\""), vec!["echo", "$HOME"]);
     }
 
     #[test]
     fn unquoted_shell_syntax_is_rejected() {
-        for s in ["a | b", "a>b", "a;b", "$HOME", "a && b", "x*", "~/wl"] {
+        for s in [
+            "a | b",
+            "a>b",
+            "a;b",
+            "$HOME",
+            "a && b",
+            "x*",
+            "~/wl",
+            "a\nb",
+            "# comment",
+            "echo \"$HOME\"",
+            "echo \"`date`\"",
+        ] {
             assert!(
                 matches!(tokenize(s), Ok(Tokenized::NeedsShell(_))),
                 "{s} should need a shell"

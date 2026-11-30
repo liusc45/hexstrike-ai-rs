@@ -5,6 +5,8 @@
 # HexStrike AI MCP Agents v6.0
 ### AI-Powered MCP Cybersecurity Automation Platform
 
+> **Rust fork of [0x4m4/hexstrike-ai](https://github.com/0x4m4/hexstrike-ai).** This repository keeps the upstream project information below. The HTTP server is rewritten in Rust (axum 0.8) and speaks the same JSON the Python MCP client already uses. `hexstrike serve` replaces `hexstrike_server.py`. What is ported, and what still answers 501, is in [`MIGRATION.md`](MIGRATION.md). Install and images: [`docs/PACKAGING.md`](docs/PACKAGING.md).
+
 [![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Security](https://img.shields.io/badge/Security-Penetration%20Testing-red.svg)](https://github.com/0x4m4/hexstrike-ai)

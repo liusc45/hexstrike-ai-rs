@@ -180,8 +180,9 @@ pub async fn report(app: &App) -> Value {
     let mut status = Map::new();
     for (_, tools) in CATEGORIES {
         for tool in *tools {
-            let found = json!(which(app, tool).is_some());
-            status.entry((*tool).to_string()).or_insert(found);
+            status
+                .entry((*tool).to_string())
+                .or_insert_with(|| json!(which(app, tool).is_some()));
         }
     }
     let is_up = |tool: &str| status.get(tool) == Some(&Value::Bool(true));
@@ -237,6 +238,32 @@ mod tests {
         assert!(which(&app, "hexstrike-which-probe").is_some());
         assert!(which(&app, "hexstrike-which-plain").is_none());
         assert!(which(&app, "hexstrike-which-absent").is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn duplicated_inventory_names_are_counted_once() {
+        let dir = std::env::temp_dir().join(format!("hexstrike-dup-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for tool in ["paramspider", "graphql-scanner", "jwt-analyzer"] {
+            std::fs::write(dir.join(tool), "#!/bin/sh\n").unwrap();
+            std::fs::set_permissions(dir.join(tool), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let app = App::with_tools(
+            crate::config::Config {
+                search_path: Some(vec![dir.clone()]),
+                ..Default::default()
+            },
+            "[]",
+        );
+        let report = report(&app).await;
+        let tools = report["tools_status"].as_object().unwrap();
+        assert_eq!(tools.len(), 124);
+        assert_eq!(report["total_tools_count"], 127);
+        assert_eq!(report["total_tools_available"], 3);
+        for tool in ["paramspider", "graphql-scanner", "jwt-analyzer"] {
+            assert_eq!(tools[tool], json!(true));
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

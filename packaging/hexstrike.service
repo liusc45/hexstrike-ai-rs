@@ -1,0 +1,24 @@
+[Unit]
+Description=HexStrike AI tools server
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/hexstrike serve
+DynamicUser=yes
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+ReadWritePaths=/tmp
+
+[Install]
+WantedBy=multi-user.target

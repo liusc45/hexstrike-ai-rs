@@ -1,4 +1,6 @@
-use std::{io::Write, net::SocketAddr, sync::Arc, time::Duration};
+#![forbid(unsafe_code)]
+
+use std::{io::Write, sync::Arc, time::Duration};
 
 use hexstrike::{App, VERSION, config, routes};
 
@@ -23,9 +25,18 @@ async fn main() {
 async fn serve(config: config::Config) {
     let app = Arc::new(App::new(config));
     let (auto, manual) = app.tools.counts();
-    let address: SocketAddr = format!("{}:{}", app.config.host, app.config.port)
-        .parse()
-        .expect("valid bind address");
+    let listener = tokio::net::TcpListener::bind((app.config.host.as_str(), app.config.port))
+        .await
+        .unwrap_or_else(|error| {
+            eprintln!(
+                "hexstrike: cannot bind {}:{}: {error}",
+                app.config.host, app.config.port
+            );
+            std::process::exit(1);
+        });
+    let address = listener
+        .local_addr()
+        .expect("bound listener has a local address");
     eprintln!(
         "hexstrike {VERSION} listening on http://{address} (tool routes: {auto} automatic, {manual} pending; /api/command: {})",
         if app.config.allow_shell {
@@ -35,12 +46,6 @@ async fn serve(config: config::Config) {
         },
     );
     let _ = std::io::stderr().flush();
-    let listener = tokio::net::TcpListener::bind(address)
-        .await
-        .unwrap_or_else(|error| {
-            eprintln!("hexstrike: cannot bind {address}: {error}");
-            std::process::exit(1);
-        });
 
     let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         .expect("install SIGTERM handler");

@@ -71,7 +71,7 @@ impl Files {
         let Ok(path) = self.resolve(name) else {
             return denied();
         };
-        if path == self.base {
+        if path == self.base || fs::canonicalize(&path).is_ok_and(|real| real == self.real_base) {
             return denied();
         }
         let removed = if path.is_dir() {
@@ -112,10 +112,10 @@ impl Files {
 
     pub fn payload(&self, body: &Value) -> Result<Value, Value> {
         let kind = text(body, "type", "buffer");
-        let size = body
-            .get("size")
-            .and_then(Value::as_i64)
-            .map_or(1024, |size| size.max(0) as usize);
+        let size = match requested_size(body) {
+            Ok(size) => size,
+            Err(error) => return Err(error),
+        };
         let pattern = text(body, "pattern", "A");
         let filename = match body.get("filename").and_then(Value::as_str) {
             Some(name) if !name.is_empty() => name.to_string(),
@@ -129,7 +129,7 @@ impl Files {
                 if pattern.is_empty() {
                     return Err(json!({"error": "Pattern must not be empty"}));
                 }
-                pattern.repeat(size / pattern.len())
+                pattern.repeat(size / pattern.chars().count())
             }
             "cyclic" => (0..size)
                 .map(|i| ALPHABET[i % ALPHABET.len()] as char)
@@ -158,7 +158,7 @@ impl Files {
 
     fn resolve(&self, name: &str) -> Result<PathBuf, ()> {
         let mut path = self.base.clone();
-        let mut depth = 0i32;
+        let mut depth = 0usize;
         for component in Path::new(name).components() {
             match component {
                 Component::Normal(part) => {
@@ -171,6 +171,17 @@ impl Files {
                     path.pop();
                 }
                 _ => return Err(()),
+            }
+        }
+        let mut prefix = self.base.clone();
+        for component in path
+            .strip_prefix(&self.base)
+            .unwrap_or(Path::new(""))
+            .components()
+        {
+            prefix.push(component);
+            if fs::symlink_metadata(&prefix).is_ok_and(|meta| meta.is_symlink()) {
+                return Err(());
             }
         }
         let mut ancestor = path.as_path();
@@ -189,6 +200,21 @@ impl Files {
             Err(())
         }
     }
+}
+
+fn requested_size(body: &Value) -> Result<usize, Value> {
+    let Some(value) = body.get("size") else {
+        return Ok(1024);
+    };
+    let Some(size) = value.as_u64().or_else(|| value.as_i64().and_then(|n| u64::try_from(n).ok()))
+    else {
+        return Err(json!({"error": "Payload size must be an integer"}));
+    };
+    let size = usize::try_from(size).unwrap_or(usize::MAX);
+    if size > MAX_FILE_SIZE {
+        return Err(json!({"error": "Payload size too large (max 100MB)"}));
+    }
+    Ok(size)
 }
 
 fn text(body: &Value, key: &str, default: &str) -> String {

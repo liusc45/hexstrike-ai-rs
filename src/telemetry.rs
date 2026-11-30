@@ -113,20 +113,29 @@ fn round1(value: f64) -> f64 {
 }
 
 fn network_io(networks: &Networks) -> Value {
-    let [mut bytes_in, mut bytes_out, mut packets_in, mut packets_out] = [0u64; 4];
+    let [
+        mut bytes_in,
+        mut bytes_out,
+        mut packets_in,
+        mut packets_out,
+        mut errin,
+        mut errout,
+    ] = [0u64; 6];
     for data in networks.values() {
-        bytes_in += data.received();
-        bytes_out += data.transmitted();
-        packets_in += data.packets_received();
-        packets_out += data.packets_transmitted();
+        bytes_in += data.total_received();
+        bytes_out += data.total_transmitted();
+        packets_in += data.total_packets_received();
+        packets_out += data.total_packets_transmitted();
+        errin += data.total_errors_on_received();
+        errout += data.total_errors_on_transmitted();
     }
     json!({
         "bytes_recv": bytes_in,
         "bytes_sent": bytes_out,
         "packets_recv": packets_in,
         "packets_sent": packets_out,
-        "errin": 0,
-        "errout": 0,
+        "errin": errin,
+        "errout": errout,
         "dropin": 0,
         "dropout": 0,
     })
@@ -161,6 +170,29 @@ mod tests {
         ] {
             assert!(value[key].is_u64(), "{key} should be a counter");
         }
+    }
+
+    #[test]
+    fn network_totals_match_a_fresh_snapshot() {
+        let networks = Networks::new_with_refreshed_list().unwrap();
+        let (mut bytes_in, mut bytes_out, mut packets_in, mut packets_out, mut errin, mut errout) =
+            (0u64, 0u64, 0u64, 0u64, 0u64, 0u64);
+        for data in networks.values() {
+            bytes_in += data.total_received();
+            bytes_out += data.total_transmitted();
+            packets_in += data.total_packets_received();
+            packets_out += data.total_packets_transmitted();
+            errin += data.total_errors_on_received();
+            errout += data.total_errors_on_transmitted();
+        }
+        assert!(bytes_in + bytes_out > 0);
+        let value = network_io(&networks);
+        assert_eq!(value["bytes_recv"], bytes_in);
+        assert_eq!(value["bytes_sent"], bytes_out);
+        assert_eq!(value["packets_recv"], packets_in);
+        assert_eq!(value["packets_sent"], packets_out);
+        assert_eq!(value["errin"], errin);
+        assert_eq!(value["errout"], errout);
     }
 
     #[test]

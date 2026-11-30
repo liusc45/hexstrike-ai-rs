@@ -53,6 +53,14 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/telemetry", get(system::telemetry))
         .route("/api/error-handling/statistics", get(system::error_stats))
         .route(
+            "/api/error-handling/test-recovery",
+            post(|| {
+                std::future::ready(ApiError::not_implemented(
+                    "/api/error-handling/test-recovery",
+                ))
+            }),
+        )
+        .route(
             "/api/python/{*rest}",
             post(removed("/api/python/")).delete(removed("/api/python/")),
         )
@@ -73,6 +81,10 @@ fn json_body(body: axum::body::Bytes) -> Result<Value, ApiError> {
     if body.is_empty() {
         return Ok(Value::Object(Default::default()));
     }
-    serde_json::from_slice(&body)
-        .map_err(|error| ApiError::bad_request(&format!("Invalid JSON body: {error}")))
+    let value: Value = serde_json::from_slice(&body)
+        .map_err(|error| ApiError::bad_request(&format!("Invalid JSON body: {error}")))?;
+    if !value.is_object() {
+        return Err(ApiError::bad_request("JSON body must be an object"));
+    }
+    Ok(value)
 }

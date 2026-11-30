@@ -11,7 +11,7 @@ use crate::util::lock;
 struct Entry {
     value: Value,
     inserted: Instant,
-    last_used: Instant,
+    last_used: u64,
 }
 
 #[derive(Default)]
@@ -20,6 +20,7 @@ struct Inner {
     hits: u64,
     misses: u64,
     evictions: u64,
+    sequence: u64,
 }
 
 pub struct Cache {
@@ -49,12 +50,17 @@ impl Cache {
             return None;
         }
         inner.hits += 1;
+        inner.sequence += 1;
+        let sequence = inner.sequence;
         let entry = inner.entries.get_mut(key)?;
-        entry.last_used = Instant::now();
+        entry.last_used = sequence;
         Some(entry.value.clone())
     }
 
     pub fn set(&self, key: String, value: Value) {
+        if self.max_size == 0 {
+            return;
+        }
         let mut inner = lock(&self.inner);
         while inner.entries.len() >= self.max_size {
             let oldest = inner
@@ -70,13 +76,14 @@ impl Cache {
                 None => break,
             }
         }
-        let now = Instant::now();
+        inner.sequence += 1;
+        let last_used = inner.sequence;
         inner.entries.insert(
             key,
             Entry {
                 value,
-                inserted: now,
-                last_used: now,
+                inserted: Instant::now(),
+                last_used,
             },
         );
     }
@@ -149,6 +156,26 @@ mod tests {
         cache.clear();
         assert_eq!(cache.stats()["hits"], 0);
         assert_eq!(cache.stats()["size"], 0);
+    }
+
+    #[test]
+    fn eviction_order_is_deterministic_without_sleeping() {
+        for _ in 0..200 {
+            let cache = Cache::new(2, Duration::from_secs(60));
+            cache.set("a".into(), json!(1));
+            cache.set("b".into(), json!(2));
+            cache.set("c".into(), json!(3));
+            assert!(cache.get("a").is_none());
+            assert_eq!(cache.get("b"), Some(json!(2)));
+        }
+    }
+
+    #[test]
+    fn zero_capacity_stays_empty() {
+        let cache = Cache::new(0, Duration::from_secs(60));
+        cache.set("a".into(), json!(1));
+        assert_eq!(cache.stats()["size"], 0);
+        assert!(cache.get("a").is_none());
     }
 
     #[test]
