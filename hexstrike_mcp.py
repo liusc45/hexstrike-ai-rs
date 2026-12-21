@@ -21,9 +21,12 @@ import sys
 import os
 import argparse
 import logging
-from typing import Dict, Any, Optional
+import socket
+from typing import Dict, Any, Optional, Callable, Tuple
 from urllib.parse import urlparse
 import requests
+from requests.adapters import HTTPAdapter
+import urllib3.exceptions as urllib3_exceptions
 import time
 from datetime import datetime
 
@@ -118,9 +121,13 @@ class ColoredFormatter(logging.Formatter):
         emoji = self.EMOJIS.get(record.levelname, '📝')
         color = self.COLORS.get(record.levelname, HexStrikeColors.BRIGHT_WHITE)
 
-        # Add color and emoji to the message
-        record.msg = f"{color}{emoji} {record.msg}{HexStrikeColors.RESET}"
-        return super().format(record)
+        # Avoid mutating record.msg in place for any other attached handlers
+        original_msg = record.msg
+        try:
+            record.msg = f"{color}{emoji} {original_msg}{HexStrikeColors.RESET}"
+            return super().format(record)
+        finally:
+            record.msg = original_msg
 
 # Setup logging
 logging.basicConfig(
@@ -143,12 +150,228 @@ logger = logging.getLogger(__name__)
 # Default configuration
 DEFAULT_HEXSTRIKE_SERVER = "http://127.0.0.1:8888"  # Default HexStrike server URL
 DEFAULT_REQUEST_TIMEOUT = 300  # 5 minutes default timeout for API requests
-MAX_RETRIES = 3  # Maximum number of retries for connection attempts
+DEFAULT_HEALTH_TIMEOUT = 15  # Health probe timeout in seconds
+DEFAULT_CONNECT_TIMEOUT = 10  # Connect timeout cap in seconds
+DEFAULT_RETRY_BACKOFF = 0.25  # Base backoff for transport retries in seconds
+DEFAULT_POOL_CONNECTIONS = 10
+DEFAULT_POOL_MAXSIZE = 10
+MAX_ERROR_BODY_SNIPPET = 200
+MAX_RETRIES = 3  # Maximum number of attempts for retryable transport errors
+TOKEN_HELP_HINT = (
+    "Authentication required or token invalid. "
+    "Pass --token or set HEXSTRIKE_TOKEN / HEXSTRIKE_API_TOKEN."
+)
+
+_POST_PRE_SEND_EXCEPTIONS = tuple(
+    exc_type
+    for exc_type in (
+        getattr(urllib3_exceptions, "NewConnectionError", None),
+        getattr(urllib3_exceptions, "NameResolutionError", None),
+        getattr(urllib3_exceptions, "ConnectTimeoutError", None),
+        ConnectionRefusedError,
+        socket.gaierror,
+    )
+    if exc_type is not None
+)
+
+_POST_SEND_DISCONNECT_EXCEPTIONS = tuple(
+    exc_type
+    for exc_type in (
+        getattr(urllib3_exceptions, "ProtocolError", None),
+        getattr(urllib3_exceptions, "ReadTimeoutError", None),
+        ConnectionResetError,
+        BrokenPipeError,
+    )
+    if exc_type is not None
+)
+
+
+def _load_remote_disconnected() -> Optional[type]:
+    import http.client
+    return getattr(http.client, "RemoteDisconnected", None)
+
+
+_REMOTE_DISCONNECTED = _load_remote_disconnected()
+if _REMOTE_DISCONNECTED is not None:
+    _POST_SEND_DISCONNECT_EXCEPTIONS = _POST_SEND_DISCONNECT_EXCEPTIONS + (_REMOTE_DISCONNECTED,)
+
+
+def validate_server_url(server_url: str) -> str:
+    """Validate and normalize the HexStrike API server base URL."""
+    if not isinstance(server_url, str) or not server_url:
+        raise ValueError(f"server URL must be http or https, got {server_url!r}")
+    if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in server_url):
+        raise ValueError(f"server URL must not contain whitespace or control characters, got {server_url!r}")
+    parsed = urlparse(server_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"server URL must be http or https with a valid host, got {server_url!r}")
+    if parsed.query or parsed.fragment:
+        raise ValueError(f"server URL must not include query or fragment components, got {server_url!r}")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"server URL has invalid port: {server_url!r}") from exc
+    if port is not None and not (1 <= port <= 65535):
+        raise ValueError(f"server URL port out of range (1-65535): {server_url!r}")
+    return server_url.rstrip("/")
+
+
+def _positive_int(value: str) -> int:
+    """Argparse type validator requiring a strictly positive integer."""
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"must be a positive integer, got {value!r}") from exc
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError(f"must be > 0, got {parsed}")
+    return parsed
+
+
+def _is_loopback_host(hostname: Optional[str]) -> bool:
+    """Return True if hostname points at the local loopback interface."""
+    if not hostname:
+        return False
+    host = hostname.strip().lower().strip("[]")
+    return host in ("127.0.0.1", "localhost", "::1")
+
+
+def _iter_exception_chain(exc: BaseException):
+    """Yield an exception and its nested cause/context/reason/arg exceptions."""
+    stack = [exc]
+    seen = set()
+    while stack:
+        current = stack.pop()
+        obj_id = id(current)
+        if obj_id in seen:
+            continue
+        seen.add(obj_id)
+        yield current
+        for attr in ("__cause__", "__context__", "reason"):
+            linked = getattr(current, attr, None)
+            if isinstance(linked, BaseException):
+                stack.append(linked)
+        for arg in getattr(current, "args", ()):
+            if isinstance(arg, BaseException):
+                stack.append(arg)
+
+
+def _is_retryable_exception(method: str, exc: BaseException) -> bool:
+    """Return True only when retrying the transport error is safe for the HTTP method."""
+    if isinstance(exc, requests.exceptions.ReadTimeout):
+        return False
+    eff_method = method.upper()
+    if eff_method == "GET":
+        return isinstance(exc, requests.exceptions.ConnectionError)
+    if eff_method == "POST":
+        if isinstance(exc, requests.exceptions.ConnectTimeout):
+            return True
+        if not isinstance(exc, requests.exceptions.ConnectionError):
+            return False
+        chain = list(_iter_exception_chain(exc))
+        if any(isinstance(item, _POST_SEND_DISCONNECT_EXCEPTIONS) for item in chain):
+            return False
+        return any(isinstance(item, _POST_PRE_SEND_EXCEPTIONS) for item in chain)
+    return False
+
+
+def _sanitize_snippet(text: str, limit: int = MAX_ERROR_BODY_SNIPPET) -> str:
+    """Collapse whitespace, strip control chars, and truncate error text."""
+    cleaned = "".join(ch if ch.isprintable() or ch.isspace() else " " for ch in text)
+    collapsed = " ".join(cleaned.split())
+    if len(collapsed) > limit:
+        return collapsed[:limit] + "..."
+    return collapsed
+
+
+def _decode_json_body(response: requests.Response) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """Safely decode a JSON object body without raising."""
+    raw = response.content or b""
+    if not raw.strip():
+        return None, "empty response body"
+    try:
+        parsed = response.json()
+    except ValueError:
+        snippet = _sanitize_snippet(response.text) if response.text else ""
+        if snippet:
+            return None, f"invalid JSON body: {snippet}"
+        return None, "non-JSON response body"
+    if not isinstance(parsed, dict):
+        return None, f"expected JSON object, got {type(parsed).__name__}"
+    return parsed, None
+
+
+def _format_http_error(response: requests.Response, endpoint: str, method: str) -> Dict[str, Any]:
+    """Build a structured error dict preserving server JSON fields and adding hints."""
+    status = response.status_code
+    path = f"/{endpoint.lstrip('/')}"
+    parsed, body_err = _decode_json_body(response)
+    result: Dict[str, Any] = dict(parsed) if parsed is not None else {}
+    result["success"] = False
+    result["status_code"] = status
+
+    if 300 <= status < 400:
+        result["error"] = f"Request failed: redirect refused (HTTP {status})"
+    elif status == 400:
+        if not result.get("error"):
+            result["error"] = "Bad request (HTTP 400)"
+    elif status == 401:
+        server_msg = result.get("error")
+        if server_msg:
+            if "HEXSTRIKE_TOKEN" not in str(server_msg):
+                result["error"] = f"{server_msg}. {TOKEN_HELP_HINT}"
+        else:
+            result["error"] = TOKEN_HELP_HINT
+    elif status == 403:
+        if not result.get("error"):
+            result["error"] = "Endpoint disabled or forbidden (HTTP 403)"
+    elif status == 404:
+        if not result.get("error"):
+            result["error"] = f"Not found: {path} (HTTP 404)"
+    elif status == 405:
+        allow = response.headers.get("Allow")
+        if allow:
+            result["allow"] = allow
+            result["error"] = f"Method {method.upper()} not allowed for {path} (Allow: {allow})"
+        elif not result.get("error"):
+            result["error"] = f"Method {method.upper()} not allowed for {path} (HTTP 405)"
+    elif status == 413:
+        if parsed is not None and parsed.get("error"):
+            result["error"] = f"Payload too large (HTTP 413): {parsed['error']}"
+        else:
+            result["error"] = "Payload too large (HTTP 413): request body exceeds server limit"
+    elif status == 415:
+        if not result.get("error"):
+            result["error"] = "Content-Type must be application/json"
+    elif status == 501:
+        result["not_implemented"] = True
+        if not result.get("error"):
+            result["error"] = f"Not implemented in hexstrike-rs yet: {path}"
+    else:
+        if not result.get("error"):
+            reason = (response.reason or "").strip()
+            base = f"HTTP {status} {reason}".strip()
+            if body_err and "empty" not in body_err:
+                result["error"] = f"{base}: {body_err}"
+            else:
+                result["error"] = base
+
+    return result
+
 
 class HexStrikeClient:
     """Enhanced client for communicating with the HexStrike AI API Server"""
 
-    def __init__(self, server_url: str, timeout: int = DEFAULT_REQUEST_TIMEOUT, health_timeout: int = 15, lazy: bool = False, token: Optional[str] = None):
+    def __init__(
+        self,
+        server_url: str,
+        timeout: float = DEFAULT_REQUEST_TIMEOUT,
+        health_timeout: float = DEFAULT_HEALTH_TIMEOUT,
+        lazy: bool = False,
+        token: Optional[str] = None,
+        max_retries: int = MAX_RETRIES,
+        retry_backoff: float = DEFAULT_RETRY_BACKOFF,
+        sleep_fn: Callable[[float], None] = time.sleep,
+    ) -> None:
         """
         Initialize the HexStrike AI Client
 
@@ -158,14 +381,40 @@ class HexStrikeClient:
             health_timeout: Health probe timeout in seconds
             lazy: Skip blocking health probe on startup
             token: Optional Bearer API token sent on every request
+            max_retries: Maximum attempts for retryable transport errors
+            retry_backoff: Base exponential backoff delay in seconds
+            sleep_fn: Sleep callable (injectable for tests)
         """
-        parsed = urlparse(server_url)
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            raise ValueError(f"server URL must be http or https, got {server_url!r}")
-        self.server_url = server_url.rstrip("/")
+        self.server_url = validate_server_url(server_url)
+        if timeout <= 0:
+            raise ValueError(f"timeout must be > 0, got {timeout!r}")
+        if health_timeout <= 0:
+            raise ValueError(f"health_timeout must be > 0, got {health_timeout!r}")
+        if max_retries < 1:
+            raise ValueError(f"max_retries must be >= 1, got {max_retries!r}")
+        if retry_backoff < 0:
+            raise ValueError(f"retry_backoff must be >= 0, got {retry_backoff!r}")
+
         self.timeout = timeout
+        self.health_timeout = health_timeout
+        self.max_retries = max_retries
+        self.retry_backoff = retry_backoff
+        self._sleep = sleep_fn
+        self.last_health: Optional[Dict[str, Any]] = None
+
+        parsed = urlparse(self.server_url)
         self.session = requests.Session()
+        adapter = HTTPAdapter(
+            pool_connections=DEFAULT_POOL_CONNECTIONS,
+            pool_maxsize=DEFAULT_POOL_MAXSIZE,
+            max_retries=0,
+        )
+        self.session.mount("http://", adapter)
+        self.session.mount("https://", adapter)
         self.session.max_redirects = 0
+        self.session.headers["Accept"] = "application/json"
+        if _is_loopback_host(parsed.hostname):
+            self.session.trust_env = False
         if token:
             self.session.headers["Authorization"] = f"Bearer {token}"
 
@@ -175,34 +424,139 @@ class HexStrikeClient:
         connected = False
         health_attempts = 2
         for i in range(health_attempts):
-            try:
-                logger.info(f"🔗 Attempting to connect to HexStrike AI API at {server_url} (attempt {i+1}/{health_attempts})")
-                try:
-                    test_response = self.session.get(f"{self.server_url}/health", timeout=health_timeout, allow_redirects=False)
-                    test_response.raise_for_status()
-                    health_check = test_response.json()
-                    connected = True
-                    logger.info(f"🎯 Successfully connected to HexStrike AI API Server at {server_url}")
-                    logger.info(f"🏥 Server health status: {health_check.get('status', 'unknown')}")
-                    logger.info(f"📊 Server version: {health_check.get('version', 'unknown')}")
-                    break
-                except requests.exceptions.ConnectionError:
-                    logger.warning(f"🔌 Connection refused to {server_url}. Make sure the HexStrike AI server is running.")
-                    if i + 1 < health_attempts:
-                        time.sleep(1)
-                except Exception as e:
-                    logger.warning(f"⚠️  Connection test failed: {str(e)}")
-                    if i + 1 < health_attempts:
-                        time.sleep(1)
-            except Exception as e:
-                logger.warning(f"❌ Connection attempt {i+1} failed: {str(e)}")
-                if i + 1 < health_attempts:
-                    time.sleep(1)
+            logger.info(
+                f"🔗 Attempting to connect to HexStrike AI API at {self.server_url} (attempt {i+1}/{health_attempts})"
+            )
+            health_check = self._request(
+                "GET", "health", timeout=self.health_timeout, max_attempts=1
+            )
+            self.last_health = health_check
+            if health_check.get("success", True) and "error" not in health_check:
+                connected = True
+                logger.info(f"🎯 Successfully connected to HexStrike AI API Server at {self.server_url}")
+                logger.info(f"🏥 Server health status: {health_check.get('status', 'unknown')}")
+                logger.info(f"📊 Server version: {health_check.get('version', 'unknown')}")
+                break
+            if health_check.get("status_code") is not None:
+                logger.warning(
+                    f"⚠️  Connection test returned HTTP {health_check.get('status_code')}: {health_check.get('error', 'unknown')}"
+                )
+                break
+            logger.warning(
+                f"🔌 Connection failed to {self.server_url}: {health_check.get('error', 'unknown')}"
+            )
+            if i + 1 < health_attempts:
+                self._sleep(1)
 
         if not connected:
-            error_msg = f"Failed to establish connection to HexStrike AI API Server at {server_url} after {health_attempts} attempts"
+            error_msg = f"Failed to establish connection to HexStrike AI API Server at {self.server_url} after {health_attempts} attempts"
             logger.error(error_msg)
             # We'll continue anyway to allow the MCP server to start, but tools will likely fail
+
+    def _request(
+        self,
+        method: str,
+        endpoint: str,
+        *,
+        params: Optional[Dict[str, Any]] = None,
+        json_data: Optional[Dict[str, Any]] = None,
+        timeout: Optional[float] = None,
+        max_attempts: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Execute an HTTP request with retry rules and structured error handling."""
+        path = endpoint.lstrip("/")
+        url = f"{self.server_url}/{path}"
+        eff_method = method.upper()
+        eff_timeout = self.timeout if timeout is None else timeout
+        timeout_arg = (min(DEFAULT_CONNECT_TIMEOUT, eff_timeout), eff_timeout)
+        attempts = self.max_retries if max_attempts is None else max_attempts
+
+        for attempt in range(attempts):
+            try:
+                logger.debug("%s %s", eff_method, url)
+                if eff_method == "GET":
+                    response = self.session.get(
+                        url,
+                        params={} if params is None else params,
+                        timeout=timeout_arg,
+                        allow_redirects=False,
+                    )
+                elif eff_method == "POST":
+                    response = self.session.post(
+                        url,
+                        json={} if json_data is None else json_data,
+                        timeout=timeout_arg,
+                        allow_redirects=False,
+                    )
+                else:
+                    raise ValueError(f"Unsupported HTTP method: {method!r}")
+
+                if 300 <= response.status_code < 400 or response.status_code >= 400:
+                    err = _format_http_error(response, path, eff_method)
+                    logger.error(
+                        "🚫 %s %s failed (HTTP %s): %s",
+                        eff_method,
+                        path,
+                        response.status_code,
+                        err.get("error", ""),
+                    )
+                    return err
+
+                parsed, body_err = _decode_json_body(response)
+                if parsed is None:
+                    msg = f"Invalid response from server (HTTP {response.status_code}): {body_err}"
+                    logger.error("💥 %s", msg)
+                    return {
+                        "success": False,
+                        "error": msg,
+                        "status_code": response.status_code,
+                    }
+                return parsed
+            except requests.exceptions.TooManyRedirects as e:
+                if e.response is not None:
+                    err = _format_http_error(e.response, path, eff_method)
+                    logger.error(
+                        "🚫 %s %s failed (HTTP %s): %s",
+                        eff_method,
+                        path,
+                        e.response.status_code,
+                        err.get("error", ""),
+                    )
+                    return err
+                logger.error("🚫 Request failed: %s", e)
+                return {"error": f"Request failed: {e}", "success": False, "status_code": None}
+            except requests.exceptions.RequestException as e:
+                can_retry = attempt + 1 < attempts and _is_retryable_exception(eff_method, e)
+                if can_retry:
+                    delay = self.retry_backoff * (2 ** attempt)
+                    logger.warning(
+                        "🔌 Transient %s error for %s (attempt %d/%d), retrying in %.2fs: %s",
+                        eff_method,
+                        path,
+                        attempt + 1,
+                        attempts,
+                        delay,
+                        e,
+                    )
+                    self._sleep(delay)
+                    continue
+                logger.error("🚫 Request failed: %s", e)
+                return {"error": f"Request failed: {e}", "success": False, "status_code": None}
+            except Exception as e:
+                logger.error("💥 Unexpected error: %s", e)
+                return {"error": f"Unexpected error: {e}", "success": False, "status_code": None}
+
+        return {"error": "Request failed: exhausted retry attempts", "success": False, "status_code": None}
+
+    def close(self) -> None:
+        """Close the underlying HTTP session."""
+        self.session.close()
+
+    def __enter__(self) -> "HexStrikeClient":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
 
     def safe_get(self, endpoint: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
@@ -215,24 +569,7 @@ class HexStrikeClient:
         Returns:
             Response data as dictionary
         """
-        if params is None:
-            params = {}
-
-        url = f"{self.server_url}/{endpoint}"
-
-        try:
-            logger.debug("GET %s", url)
-            response = self.session.get(url, params=params, timeout=self.timeout, allow_redirects=False)
-            if 300 <= response.status_code < 400:
-                return {"error": "Request failed: redirect refused", "success": False}
-            response.raise_for_status()
-            return response.json()
-        except requests.exceptions.RequestException as e:
-            logger.error(f"🚫 Request failed: {str(e)}")
-            return {"error": f"Request failed: {str(e)}", "success": False}
-        except Exception as e:
-            logger.error(f"💥 Unexpected error: {str(e)}")
-            return {"error": f"Unexpected error: {str(e)}", "success": False}
+        return self._request("GET", endpoint, params=params)
 
     def safe_post(self, endpoint: str, json_data: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -245,21 +582,7 @@ class HexStrikeClient:
         Returns:
             Response data as dictionary
         """
-        url = f"{self.server_url}/{endpoint}"
-
-        try:
-            logger.debug("POST %s", url)
-            response = self.session.post(url, json=json_data, timeout=self.timeout, allow_redirects=False)
-            if 300 <= response.status_code < 400:
-                return {"error": "Request failed: redirect refused", "success": False}
-            response.raise_for_status()
-            return response.json()
-        except requests.exceptions.RequestException as e:
-            logger.error(f"🚫 Request failed: {str(e)}")
-            return {"error": f"Request failed: {str(e)}", "success": False}
-        except Exception as e:
-            logger.error(f"💥 Unexpected error: {str(e)}")
-            return {"error": f"Unexpected error: {str(e)}", "success": False}
+        return self._request("POST", endpoint, json_data={} if json_data is None else json_data)
 
     def execute_command(self, command: str, use_cache: bool = True) -> Dict[str, Any]:
         """
@@ -281,7 +604,7 @@ class HexStrikeClient:
         Returns:
             Health status information
         """
-        return self.safe_get("health")
+        return self._request("GET", "health", timeout=self.health_timeout)
 
 def setup_mcp_server(hexstrike_client: HexStrikeClient) -> FastMCP:
     """
@@ -2926,7 +3249,7 @@ def setup_mcp_server(hexstrike_client: HexStrikeClient) -> FastMCP:
             logger.info(f"🤖 Generating {attack_type} payloads...")
 
             # Generate payloads for this attack type
-            payload_result = self.ai_generate_payload(attack_type, "advanced", "", target_url)
+            payload_result = ai_generate_payload(attack_type, "advanced", "", target_url)
 
             if payload_result.get("success"):
                 payload_data = payload_result.get("ai_payload_generation", {})
@@ -3145,7 +3468,7 @@ def setup_mcp_server(hexstrike_client: HexStrikeClient) -> FastMCP:
 
         # 1. API Endpoint Fuzzing
         logger.info("🔍 Phase 1: API endpoint discovery and fuzzing")
-        fuzz_result = self.api_fuzzer(base_url)
+        fuzz_result = api_fuzzer(base_url)
         if fuzz_result.get("success"):
             audit_results["tests_performed"].append("api_fuzzing")
             audit_results["api_fuzzing"] = fuzz_result
@@ -3153,7 +3476,7 @@ def setup_mcp_server(hexstrike_client: HexStrikeClient) -> FastMCP:
         # 2. Schema Analysis (if provided)
         if schema_url:
             logger.info("🔍 Phase 2: API schema analysis")
-            schema_result = self.api_schema_analyzer(schema_url)
+            schema_result = api_schema_analyzer(schema_url)
             if schema_result.get("success"):
                 audit_results["tests_performed"].append("schema_analysis")
                 audit_results["schema_analysis"] = schema_result
@@ -3164,7 +3487,7 @@ def setup_mcp_server(hexstrike_client: HexStrikeClient) -> FastMCP:
         # 3. JWT Analysis (if provided)
         if jwt_token:
             logger.info("🔍 Phase 3: JWT token analysis")
-            jwt_result = self.jwt_analyzer(jwt_token, base_url)
+            jwt_result = jwt_analyzer(jwt_token, base_url)
             if jwt_result.get("success"):
                 audit_results["tests_performed"].append("jwt_analysis")
                 audit_results["jwt_analysis"] = jwt_result
@@ -3175,7 +3498,7 @@ def setup_mcp_server(hexstrike_client: HexStrikeClient) -> FastMCP:
         # 4. GraphQL Testing (if provided)
         if graphql_endpoint:
             logger.info("🔍 Phase 4: GraphQL security scanning")
-            graphql_result = self.graphql_scanner(graphql_endpoint)
+            graphql_result = graphql_scanner(graphql_endpoint)
             if graphql_result.get("success"):
                 audit_results["tests_performed"].append("graphql_scanning")
                 audit_results["graphql_scanning"] = graphql_result
@@ -3462,6 +3785,7 @@ def setup_mcp_server(hexstrike_client: HexStrikeClient) -> FastMCP:
             "domain": domain,
             "exclude": exclude,
             "output_file": output_file,
+            "output": output_file,
             "level": level,
             "additional_args": additional_args
         }
@@ -3816,9 +4140,19 @@ def setup_mcp_server(hexstrike_client: HexStrikeClient) -> FastMCP:
         logger.info(f"🏥 Checking HexStrike AI server health")
         result = hexstrike_client.check_health()
         if result.get("status") == "healthy":
-            logger.info(f"✅ Server is healthy - {result.get('total_tools_available', 0)} tools available")
+            missing_essential = result.get("missing_essential_tools")
+            extra = (
+                f", {len(missing_essential)} missing essential"
+                if isinstance(missing_essential, list)
+                else ""
+            )
+            logger.info(
+                f"✅ Server is healthy (v{result.get('version', 'unknown')}) - "
+                f"{result.get('total_tools_available', 0)} tools available{extra}"
+            )
         else:
-            logger.warning(f"⚠️  Server health check returned: {result.get('status', 'unknown')}")
+            detail = result.get("error") or result.get("status", "unknown")
+            logger.warning(f"⚠️  Server health check returned: {detail}")
         return result
 
     @mcp.tool()
@@ -4001,12 +4335,17 @@ def setup_mcp_server(hexstrike_client: HexStrikeClient) -> FastMCP:
             result = hexstrike_client.execute_command(command, use_cache)
             if "error" in result:
                 logger.error(f"❌ Command failed: {result['error']}")
-                return {
+                wrapped = {
                     "success": False,
                     "error": result["error"],
                     "stdout": "",
                     "stderr": f"Error executing command: {result['error']}"
                 }
+                if "status_code" in result:
+                    wrapped["status_code"] = result["status_code"]
+                if "not_implemented" in result:
+                    wrapped["not_implemented"] = result["not_implemented"]
+                return wrapped
 
             if result.get("success"):
                 execution_time = result.get("execution_time", 0)
@@ -5439,19 +5778,25 @@ def resolve_token(cli_token: Optional[str]) -> Optional[str]:
             return candidate
     return None
 
-def parse_args():
-    """Parse command line arguments."""
+def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
+    """Parse and validate command line arguments."""
     parser = argparse.ArgumentParser(description="Run the HexStrike AI MCP Client")
     parser.add_argument("--server", type=str, default=DEFAULT_HEXSTRIKE_SERVER,
                       help=f"HexStrike AI API server URL (default: {DEFAULT_HEXSTRIKE_SERVER})")
-    parser.add_argument("--timeout", type=int, default=DEFAULT_REQUEST_TIMEOUT,
+    parser.add_argument("--timeout", type=_positive_int, default=DEFAULT_REQUEST_TIMEOUT,
                       help=f"Request timeout in seconds (default: {DEFAULT_REQUEST_TIMEOUT})")
     parser.add_argument("--token", type=str, default=None,
                       help="Bearer API token for the server (overrides HEXSTRIKE_TOKEN / HEXSTRIKE_API_TOKEN)")
     parser.add_argument("--debug", action="store_true", help="Enable debug logging")
     parser.add_argument("--lazy", action="store_true", help="Skip blocking health probe on startup")
-    parser.add_argument("--health-timeout", type=int, default=15, help="Health probe timeout in seconds (default: 15)")
-    return parser.parse_args()
+    parser.add_argument("--health-timeout", type=_positive_int, default=DEFAULT_HEALTH_TIMEOUT,
+                      help=f"Health probe timeout in seconds (default: {DEFAULT_HEALTH_TIMEOUT})")
+    args = parser.parse_args(argv)
+    try:
+        args.server = validate_server_url(args.server)
+    except ValueError as exc:
+        parser.error(str(exc))
+    return args
 
 def main():
     """Main entry point for the MCP server."""
@@ -5461,12 +5806,15 @@ def main():
     # Configure logging based on debug flag
     if args.debug:
         logger.setLevel(logging.DEBUG)
+        for handler in logging.getLogger().handlers:
+            handler.setLevel(logging.DEBUG)
         logger.debug("🔍 Debug logging enabled")
 
     # MCP compatibility: No banner output to avoid JSON parsing issues
     logger.info(f"🚀 Starting HexStrike AI MCP Client v6.0")
     logger.info(f"🔗 Connecting to: {args.server}")
 
+    hexstrike_client: Optional[HexStrikeClient] = None
     try:
         # Initialize the HexStrike AI client
         hexstrike_client = HexStrikeClient(
@@ -5474,17 +5822,21 @@ def main():
         )
 
         if not args.lazy:
-            health = hexstrike_client.check_health()
-            if "error" in health:
-                logger.warning(f"⚠️  Unable to connect to HexStrike AI API server at {args.server}: {health['error']}")
+            health = hexstrike_client.last_health
+            if health is None:
+                health = hexstrike_client.check_health()
+            if "error" in health or not health.get("success", True):
+                logger.warning(f"⚠️  Unable to connect to HexStrike AI API server at {args.server}: {health.get('error', 'unknown')}")
                 logger.warning("🚀 MCP server will start, but tool execution may fail")
             else:
                 logger.info(f"🎯 Successfully connected to HexStrike AI API server at {args.server}")
-                logger.info(f"🏥 Server health status: {health['status']}")
+                logger.info(f"🏥 Server health status: {health.get('status', 'unknown')}")
                 logger.info(f"📊 Version: {health.get('version', 'unknown')}")
                 if not health.get("all_essential_tools_available", False):
                     logger.warning("⚠️  Not all essential tools are available on the HexStrike server")
-                    missing_tools = [tool for tool, available in health.get("tools_status", {}).items() if not available]
+                    missing_tools = health.get("missing_essential_tools")
+                    if not isinstance(missing_tools, list):
+                        missing_tools = [tool for tool, available in health.get("tools_status", {}).items() if not available]
                     if missing_tools:
                         logger.warning(f"❌ Missing tools: {', '.join(missing_tools[:5])}{'...' if len(missing_tools) > 5 else ''}")
 
@@ -5498,6 +5850,9 @@ def main():
         import traceback
         logger.error(traceback.format_exc())
         sys.exit(1)
+    finally:
+        if hexstrike_client is not None:
+            hexstrike_client.close()
 
 if __name__ == "__main__":
     main()
