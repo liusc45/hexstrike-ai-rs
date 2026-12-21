@@ -146,6 +146,27 @@ Claude Desktop, Cursor, or another MCP client:
 }
 ```
 
+#### Flags, transport, and errors
+
+| Flag | Default | Notes |
+|---|---|---|
+| `--server` | `http://127.0.0.1:8888` | Must be `http`/`https` with a valid host and port, no query/fragment/whitespace |
+| `--token` | unset | Bearer token; precedence is `--token` > `HEXSTRIKE_TOKEN` > `HEXSTRIKE_API_TOKEN` |
+| `--timeout` | `300` | Request read timeout in seconds (must be `> 0`) |
+| `--health-timeout` | `15` | `/health` probe timeout in seconds (must be `> 0`) |
+| `--lazy` | `false` | Skip the startup `/health` probe |
+| `--debug` | `false` | Enable debug logging (stderr only; tokens are never logged) |
+
+All logs go to `stderr` so `stdout` stays clean for MCP stdio JSON-RPC. The client reuses a pooled `requests.Session`, disables redirects, and sets `trust_env=False` for loopback hosts (`127.0.0.1`, `localhost`, `::1`) so ambient proxy env vars cannot intercept local calls or leak Bearer tokens. `GET` retries transient `ConnectionError`/`ConnectTimeout` errors; `POST` retries only when the request never reached the server (connection refused, DNS error, or connect timeout) and never retries on read timeouts, post-send disconnects, or HTTP status codes. Without `--lazy`, the startup `/health` probe runs once on success and is reused before starting FastMCP.
+
+Non-2xx responses and redirects return structured dicts with `success: false`, `status_code`, and preserved server JSON fields: `401` appends token setup guidance, `405` includes `allow` when present, `413` returns a clean size-limit message, `415` preserves the JSON `Content-Type` message, and `501` preserves `not_implemented: true` and the server error text. Removed/disabled routes return `403` (`/api/python/*`, and `/api/command` without `--allow-shell`); unported routes return `501` (`/api/ai/*`, `/api/vuln-intel/*`, 12 manual `/api/tools/*` routes, and partial families).
+
+Run the MCP client test suite (no `mcp` package required; live tests use `target/debug/hexstrike` and skip if missing):
+
+```bash
+python3 -m unittest discover -s tests -p "test_mcp_*.py" -v
+```
+
 ### Security tools
 
 Install the CLIs you actually use (Homebrew, apt, or the upstream list). The server only looks them up on `PATH`. A missing tool returns `tool_unavailable`, it does not crash the process.
