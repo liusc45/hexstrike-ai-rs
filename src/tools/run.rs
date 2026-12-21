@@ -1,8 +1,9 @@
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{
+    direct::{self, DirectPlan},
     render::{Outcome, evaluate},
     spec::Spec,
 };
@@ -11,8 +12,11 @@ use crate::{
     error::ApiError,
     executor::{self, Spawn},
     health::which,
+    routes::errors::{ErrorType, classify, is_retryable},
     tokenize,
 };
+
+const MAX_RECOVERY_ATTEMPTS: usize = 3;
 
 pub fn cache_key(command: &str, body: &Value) -> String {
     format!(
@@ -27,6 +31,29 @@ pub enum Launch {
 }
 
 pub async fn call(app: &App, spec: &Spec, body: &Value) -> Result<(u16, Value), ApiError> {
+    if direct::is_direct(&spec.route) {
+        let value = match direct::build(app, &spec.route, body)? {
+            DirectPlan::Respond(status, response) => return Ok((status, response)),
+            DirectPlan::Missing(program) => unavailable(app, &program),
+            DirectPlan::Run {
+                spawn,
+                display,
+                tool,
+            } => {
+                execute_for(
+                    app,
+                    &cache_key(&format!("{}:{display}", spec.route), body),
+                    &display,
+                    &tool,
+                    spawn,
+                    app.config.command_timeout,
+                    true,
+                )
+                .await
+            }
+        };
+        return Ok((200, value));
+    }
     let (rendered, mut interp) =
         match evaluate(spec, body).map_err(|error| ApiError::internal(&error.0))? {
             Outcome::Respond((status, body)) => return Ok((status, body)),
@@ -34,25 +61,43 @@ pub async fn call(app: &App, spec: &Spec, body: &Value) -> Result<(u16, Value), 
         };
     shell_args(spec, body)?;
     let command = httpx_flag(&rendered.command);
-    let launched = launch(app, spec.shell, &command)?;
+    let launched = launch(app, &command)?;
     for dir in &rendered.mkdirs {
         std::fs::create_dir_all(dir).map_err(|error| ApiError::internal(&error.to_string()))?;
     }
+    let tool_name = spec.tool.as_deref().unwrap_or(spec.route.as_str());
+    let key = cache_key(&rendered.command, body);
+    let timeout = timeout_for(app, rendered.timeout);
     let value = match launched {
-        Launch::Run(spawn) => {
-            execute(
+        Launch::Run(spawn) if rendered.recovery => {
+            execute_with_recovery(
                 app,
-                &cache_key(&rendered.command, body),
+                &key,
                 &rendered.command,
+                tool_name,
                 spawn,
-                timeout_for(app, rendered.timeout),
+                timeout,
                 rendered.cache,
             )
             .await
         }
-        Launch::Missing(program) => unavailable(app, &program),
+        Launch::Run(spawn) => {
+            execute_for(
+                app,
+                &key,
+                &rendered.command,
+                tool_name,
+                spawn,
+                timeout,
+                rendered.cache,
+            )
+            .await
+        }
+        Launch::Missing(program) => {
+            let value = unavailable(app, &program);
+            envelope::with_recovery(value, rendered.recovery)
+        }
     };
-    let value = envelope::with_recovery(value, rendered.recovery);
     match interp
         .post(&spec.post, value)
         .map_err(|error| ApiError::internal(&error.0))?
@@ -63,7 +108,7 @@ pub async fn call(app: &App, spec: &Spec, body: &Value) -> Result<(u16, Value), 
 }
 
 pub async fn command(app: &App, command: &str, use_cache: bool) -> Result<Value, ApiError> {
-    match launch(app, false, command)? {
+    match launch(app, command)? {
         Launch::Run(spawn) => Ok(execute(
             app,
             &cache_key(command, &Value::Null),
@@ -96,6 +141,9 @@ pub fn quote(value: &str) -> String {
 
 pub fn unavailable(app: &App, program: &str) -> Value {
     app.telemetry.record(false, 0.0);
+    app.pool.record_finish(false, 0.0);
+    app.recovery
+        .record_failure(program, ErrorType::ToolNotFound, SystemTime::now());
     envelope::unavailable(program)
 }
 
@@ -107,9 +155,23 @@ pub async fn execute(
     timeout: Duration,
     use_cache: bool,
 ) -> Value {
+    let tool = command.split_whitespace().next().unwrap_or("command");
+    execute_for(app, key, command, tool, spawn, timeout, use_cache).await
+}
+
+async fn execute_for(
+    app: &App,
+    key: &str,
+    command: &str,
+    tool: &str,
+    spawn: Spawn,
+    timeout: Duration,
+    use_cache: bool,
+) -> Value {
     if use_cache && let Some(cached) = app.cache.get(key) {
         return cached;
     }
+    app.pool.record_start();
     let registry = &app.processes;
     let out = executor::run(
         spawn,
@@ -121,10 +183,92 @@ pub async fn execute(
     let value = envelope::from_output(&out);
     let success = !out.timed_out && out.return_code == 0 && out.spawn_error.is_none();
     app.telemetry.record(success, out.execution_time);
+    app.pool.record_finish(success, out.execution_time);
+    if !success {
+        let diag = if out.timed_out {
+            "command timed out".to_string()
+        } else if let Some(err) = &out.spawn_error {
+            format!("{err} {}", out.stderr)
+        } else {
+            out.stderr.clone()
+        };
+        app.recovery
+            .record_failure(tool, classify(&diag), out.timestamp);
+    }
     if use_cache && value.get("success") == Some(&Value::Bool(true)) {
         app.cache.set(key.to_string(), value.clone());
     }
     value
+}
+
+async fn execute_with_recovery(
+    app: &App,
+    key: &str,
+    command: &str,
+    tool: &str,
+    spawn: Spawn,
+    timeout: Duration,
+    use_cache: bool,
+) -> Value {
+    if use_cache && let Some(cached) = app.cache.get(key) {
+        return envelope::with_recovery(cached, true);
+    }
+    let mut history = Vec::new();
+    let mut attempt = 1usize;
+    let mut last_value;
+    loop {
+        last_value = execute_for(app, key, command, tool, spawn.clone(), timeout, false).await;
+        let succeeded = last_value
+            .get("success")
+            .is_some_and(|v| v == &Value::Bool(true));
+        if succeeded {
+            if use_cache {
+                app.cache.set(key.to_string(), last_value.clone());
+            }
+            let applied = attempt > 1;
+            last_value["recovery_info"] = json!({
+                "attempts_made": attempt,
+                "recovery_applied": applied,
+                "recovery_history": history,
+            });
+            return last_value;
+        }
+        let stderr = last_value["stderr"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        let error_snippet: String = stderr.chars().take(300).collect();
+        let diag = if last_value["timed_out"] == Value::Bool(true) {
+            "command timed out"
+        } else {
+            &stderr
+        };
+        let kind = classify(diag);
+        if attempt < MAX_RECOVERY_ATTEMPTS && is_retryable(kind) {
+            history.push(json!({
+                "attempt": attempt,
+                "error": error_snippet,
+                "recovery_action": "retry_with_backoff",
+                "timestamp": envelope::timestamp_now(),
+            }));
+            tokio::time::sleep(Duration::from_millis(50 * attempt as u64)).await;
+            attempt += 1;
+            continue;
+        }
+        history.push(json!({
+            "attempt": attempt,
+            "error": error_snippet,
+            "recovery_action": "abort_operation",
+            "timestamp": envelope::timestamp_now(),
+        }));
+        last_value["recovery_info"] = json!({
+            "attempts_made": attempt,
+            "recovery_applied": attempt > 1,
+            "recovery_history": history,
+            "final_action": "operation_aborted",
+        });
+        return last_value;
+    }
 }
 
 fn timeout_for(app: &App, requested: Option<f64>) -> Duration {
@@ -170,7 +314,7 @@ fn httpx_flag(command: &str) -> String {
     }
 }
 
-fn launch(app: &App, shell: bool, command: &str) -> Result<Launch, ApiError> {
+fn launch(app: &App, command: &str) -> Result<Launch, ApiError> {
     match tokenize::tokenize(command) {
         Ok(tokenize::Tokenized::Args(args)) if args.is_empty() => {
             Err(ApiError::bad_request("Rendered command is empty"))
@@ -184,9 +328,6 @@ fn launch(app: &App, shell: bool, command: &str) -> Result<Launch, ApiError> {
             }
             None => Ok(Launch::Missing(args[0].clone())),
         },
-        Ok(tokenize::Tokenized::NeedsShell(_)) if shell => Ok(Launch::Run(
-            Spawn::shell(command).with_path(app.config.search_path.as_deref()),
-        )),
         Ok(tokenize::Tokenized::NeedsShell(found)) => Err(ApiError::bad_request(&format!(
             "Shell syntax '{found}' is not allowed in tool parameters; quote the value"
         ))),

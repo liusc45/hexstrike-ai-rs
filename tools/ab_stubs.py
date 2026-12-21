@@ -124,11 +124,22 @@ def timed(base, path, bodies):
     return round((time.perf_counter() - start) * 1000)
 
 
+def default_python(repo):
+    env_py = os.environ.get("HEXSTRIKE_PYTHON")
+    if env_py:
+        return env_py
+    venv_py = os.path.join(repo, ".venv", "bin", "python")
+    if os.path.isfile(venv_py) and os.access(venv_py, os.X_OK):
+        return venv_py
+    return shutil.which("python3") or sys.executable
+
+
 def main():
+    repo_default = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     parser = argparse.ArgumentParser()
-    parser.add_argument("--repo", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    parser.add_argument("--repo", default=repo_default)
     parser.add_argument("--rust", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "target", "debug", "hexstrike"))
-    parser.add_argument("--python", default="/Users/fer/.config/opencode/hexstrike-ai/.venv/bin/python")
+    parser.add_argument("--python", default=default_python(repo_default))
     parser.add_argument("--benchmark", type=int, default=0)
     parser.add_argument("--show", default="", help="route whose payloads and both responses are printed")
     options = parser.parse_args()

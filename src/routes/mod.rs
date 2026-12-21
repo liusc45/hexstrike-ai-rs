@@ -26,7 +26,8 @@ use serde_json::Value;
 
 use crate::{App, error::ApiError};
 
-const BODY_LIMIT: usize = 101 * 1024 * 1024;
+const JSON_BODY_LIMIT: usize = 2 * 1024 * 1024;
+const FILES_BODY_LIMIT: usize = 101 * 1024 * 1024;
 
 pub fn router(app: Arc<App>) -> Router {
     let pending = |prefix: &'static str| {
@@ -41,7 +42,17 @@ pub fn router(app: Arc<App>) -> Router {
             )))
         }
     };
-    Router::new()
+    let file_routes = Router::new()
+        .route("/api/files/create", post(files::create))
+        .route("/api/files/modify", post(files::modify))
+        .route(
+            "/api/files/delete",
+            delete(files::delete).post(files::delete),
+        )
+        .route("/api/files/list", get(files::list))
+        .layer(DefaultBodyLimit::max(FILES_BODY_LIMIT));
+
+    let json_routes = Router::new()
         .route("/health", get(system::health))
         .route("/api/command", post(command::command))
         .route("/api/tools/{name}", post(tools::tool))
@@ -56,13 +67,6 @@ pub fn router(app: Arc<App>) -> Router {
             get(families::proc).post(families::proc),
         )
         .route("/api/ctf/{*rest}", post(families::ctf))
-        .route("/api/files/create", post(files::create))
-        .route("/api/files/modify", post(files::modify))
-        .route(
-            "/api/files/delete",
-            delete(files::delete).post(files::delete),
-        )
-        .route("/api/files/list", get(files::list))
         .route("/api/payloads/generate", post(files::payload))
         .route("/api/cache/stats", get(system::cache_stats))
         .route("/api/cache/clear", post(system::cache_clear))
@@ -81,7 +85,10 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/vuln-intel/{*rest}", post(pending("/api/vuln-intel/")))
         .route("/api/intelligence/{*rest}", post(families::intel))
         .fallback(system::not_found)
-        .layer(DefaultBodyLimit::max(BODY_LIMIT))
+        .layer(DefaultBodyLimit::max(JSON_BODY_LIMIT));
+
+    json_routes
+        .merge(file_routes)
         .layer(middleware::from_fn(json_only))
         .layer(middleware::from_fn_with_state(app.clone(), require_token))
         .with_state(app)

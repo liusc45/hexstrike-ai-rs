@@ -1,3 +1,5 @@
+#![deny(unsafe_code)]
+
 pub mod cache;
 pub mod capped;
 pub mod config;
@@ -6,6 +8,8 @@ pub mod error;
 pub mod executor;
 pub mod files;
 pub mod health;
+#[allow(unsafe_code)]
+mod pgid;
 pub mod process;
 pub mod pyfmt;
 pub mod routes;

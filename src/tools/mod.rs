@@ -1,3 +1,4 @@
+pub mod direct;
 pub mod render;
 pub mod run;
 pub mod spec;

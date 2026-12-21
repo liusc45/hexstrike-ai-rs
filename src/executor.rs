@@ -9,12 +9,13 @@ use std::{
 };
 
 use tokio::{
-    io::{AsyncRead, AsyncReadExt},
+    io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
     sync::watch,
     task::JoinHandle,
     time::timeout,
 };
 
+pub use crate::pgid::signal_group;
 use crate::{capped::Capped, process::Control, util::lock};
 
 const TERM_GRACE: Duration = Duration::from_secs(5);
@@ -26,6 +27,8 @@ const DRAIN_GRACE: Duration = Duration::from_secs(1);
 pub struct Spawn {
     pub program: String,
     pub argv: Vec<String>,
+    pub stdin: Option<Vec<u8>>,
+    pub current_dir: Option<PathBuf>,
     path: Option<OsString>,
 }
 
@@ -34,6 +37,8 @@ impl Spawn {
         Self {
             program: "/bin/sh".into(),
             argv: vec!["-c".into(), command.into()],
+            stdin: None,
+            current_dir: None,
             path: None,
         }
     }
@@ -42,8 +47,20 @@ impl Spawn {
         Self {
             program: argv.first().expect("non-empty argv").clone(),
             argv: argv.get(1..).unwrap_or_default().to_vec(),
+            stdin: None,
+            current_dir: None,
             path: None,
         }
+    }
+
+    pub fn with_stdin(mut self, data: Vec<u8>) -> Self {
+        self.stdin = Some(data);
+        self
+    }
+
+    pub fn with_current_dir(mut self, dir: PathBuf) -> Self {
+        self.current_dir = Some(dir);
+        self
     }
 
     pub fn with_path(mut self, dirs: Option<&[PathBuf]>) -> Self {
@@ -111,26 +128,6 @@ impl Drop for AbortOnDrop {
     }
 }
 
-pub fn signal_group(pid: u32, signal: libc::c_int) -> io::Result<()> {
-    let Ok(pgid) = i32::try_from(pid) else {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "process group id out of range",
-        ));
-    };
-    if pgid <= 0 {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "not a signalable process group",
-        ));
-    }
-    if unsafe { libc::killpg(pgid, signal) } == 0 {
-        Ok(())
-    } else {
-        Err(io::Error::last_os_error())
-    }
-}
-
 pub async fn run<S, R>(spawn: Spawn, limit: Duration, on_start: S, on_reaped: R) -> ExecOutput
 where
     S: FnOnce(u32, watch::Sender<Control>) + Send,
@@ -142,11 +139,18 @@ where
     let mut command = tokio::process::Command::new(&spawn.program);
     command
         .args(&spawn.argv)
-        .stdin(Stdio::null())
+        .stdin(if spawn.stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true)
         .process_group(0);
+    if let Some(dir) = &spawn.current_dir {
+        command.current_dir(dir);
+    }
     if let Some(path) = &spawn.path {
         command.env("PATH", path);
     }
@@ -178,6 +182,19 @@ where
         armed: true,
     };
     on_start(pid, control);
+
+    let _stdin_task = match (spawn.stdin, child.stdin.take()) {
+        (Some(data), Some(mut pipe)) => Some(AbortOnDrop(tokio::spawn(async move {
+            let result = match pipe.write_all(&data).await {
+                Ok(()) => pipe.flush().await,
+                Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+                Err(error) => Err(error),
+            };
+            drop(pipe);
+            result
+        }))),
+        _ => None,
+    };
 
     let stdout = Arc::new(Mutex::new(Capped::default()));
     let stderr = Arc::new(Mutex::new(Capped::default()));
