@@ -148,13 +148,16 @@ MAX_RETRIES = 3  # Maximum number of retries for connection attempts
 class HexStrikeClient:
     """Enhanced client for communicating with the HexStrike AI API Server"""
 
-    def __init__(self, server_url: str, timeout: int = DEFAULT_REQUEST_TIMEOUT, health_timeout: int = 15, lazy: bool = False):
+    def __init__(self, server_url: str, timeout: int = DEFAULT_REQUEST_TIMEOUT, health_timeout: int = 15, lazy: bool = False, token: Optional[str] = None):
         """
         Initialize the HexStrike AI Client
 
         Args:
             server_url: URL of the HexStrike AI API Server
             timeout: Request timeout in seconds
+            health_timeout: Health probe timeout in seconds
+            lazy: Skip blocking health probe on startup
+            token: Optional Bearer API token sent on every request
         """
         parsed = urlparse(server_url)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
@@ -163,6 +166,8 @@ class HexStrikeClient:
         self.timeout = timeout
         self.session = requests.Session()
         self.session.max_redirects = 0
+        if token:
+            self.session.headers["Authorization"] = f"Bearer {token}"
 
         if lazy:
             return
@@ -5427,6 +5432,13 @@ def setup_mcp_server(hexstrike_client: HexStrikeClient) -> FastMCP:
 
     return mcp
 
+def resolve_token(cli_token: Optional[str]) -> Optional[str]:
+    """Resolve API token: --token flag wins over HEXSTRIKE_TOKEN, then HEXSTRIKE_API_TOKEN."""
+    for candidate in (cli_token, os.environ.get("HEXSTRIKE_TOKEN"), os.environ.get("HEXSTRIKE_API_TOKEN")):
+        if candidate:
+            return candidate
+    return None
+
 def parse_args():
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(description="Run the HexStrike AI MCP Client")
@@ -5434,6 +5446,8 @@ def parse_args():
                       help=f"HexStrike AI API server URL (default: {DEFAULT_HEXSTRIKE_SERVER})")
     parser.add_argument("--timeout", type=int, default=DEFAULT_REQUEST_TIMEOUT,
                       help=f"Request timeout in seconds (default: {DEFAULT_REQUEST_TIMEOUT})")
+    parser.add_argument("--token", type=str, default=None,
+                      help="Bearer API token for the server (overrides HEXSTRIKE_TOKEN / HEXSTRIKE_API_TOKEN)")
     parser.add_argument("--debug", action="store_true", help="Enable debug logging")
     parser.add_argument("--lazy", action="store_true", help="Skip blocking health probe on startup")
     parser.add_argument("--health-timeout", type=int, default=15, help="Health probe timeout in seconds (default: 15)")
@@ -5442,6 +5456,7 @@ def parse_args():
 def main():
     """Main entry point for the MCP server."""
     args = parse_args()
+    token = resolve_token(args.token)
 
     # Configure logging based on debug flag
     if args.debug:
@@ -5455,7 +5470,7 @@ def main():
     try:
         # Initialize the HexStrike AI client
         hexstrike_client = HexStrikeClient(
-            args.server, args.timeout, health_timeout=args.health_timeout, lazy=args.lazy
+            args.server, args.timeout, health_timeout=args.health_timeout, lazy=args.lazy, token=token
         )
 
         if not args.lazy:

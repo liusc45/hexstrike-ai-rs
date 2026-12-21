@@ -1,6 +1,9 @@
 use std::{
     path::Path,
-    sync::Mutex,
+    sync::{
+        Arc, Mutex, RwLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -8,6 +11,8 @@ use serde_json::{Value, json};
 use sysinfo::{Disks, Networks, System};
 
 use crate::util::lock;
+
+const SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 struct Counters {
@@ -17,8 +22,67 @@ struct Counters {
     total_time: f64,
 }
 
+struct Sampler {
+    system: Option<System>,
+    disks: Option<Disks>,
+    networks: Option<Networks>,
+}
+
+impl Sampler {
+    fn new() -> Self {
+        let mut system = System::new().ok();
+        if let Some(sys) = &mut system {
+            sys.refresh_cpu_usage();
+            sys.refresh_memory();
+        }
+        Self {
+            system,
+            disks: Disks::new_with_refreshed_list().ok(),
+            networks: Networks::new_with_refreshed_list().ok(),
+        }
+    }
+
+    fn snapshot(&mut self) -> Value {
+        let Some(system) = &mut self.system else {
+            return json!({});
+        };
+        system.refresh_cpu_usage();
+        system.refresh_memory();
+        if let Some(disks) = &mut self.disks {
+            disks.refresh(true);
+        }
+        if let Some(networks) = &mut self.networks {
+            networks.refresh(true);
+        }
+        let root = self.disks.as_ref().and_then(|disks| {
+            disks
+                .iter()
+                .find(|disk| disk.mount_point() == Path::new("/"))
+        });
+        let total_memory = system.total_memory();
+        json!({
+            "cpu_percent": round1(f64::from(system.global_cpu_usage())),
+            "memory_percent": if total_memory > 0 {
+                round1(system.used_memory() as f64 / total_memory as f64 * 100.0)
+            } else {
+                0.0
+            },
+            "disk_usage": root.map_or(0.0, |disk| {
+                if disk.total_space() > 0 {
+                    round1((disk.total_space() - disk.available_space()) as f64 / disk.total_space() as f64 * 100.0)
+                } else {
+                    0.0
+                }
+            }),
+            "network_io": self.networks.as_ref().map_or_else(|| json!({}), network_io),
+        })
+    }
+}
+
 pub struct Telemetry {
     counters: Mutex<Counters>,
+    cached: Arc<RwLock<Option<Value>>>,
+    sampler_started: AtomicBool,
     start: Instant,
 }
 
@@ -26,6 +90,8 @@ impl Default for Telemetry {
     fn default() -> Self {
         Self {
             counters: Mutex::default(),
+            cached: Arc::new(RwLock::new(None)),
+            sampler_started: AtomicBool::new(false),
             start: Instant::now(),
         }
     }
@@ -43,10 +109,55 @@ impl Telemetry {
         counters.total_time += seconds;
     }
 
+    fn ensure_sampler(&self) {
+        if self.sampler_started.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            self.sampler_started.store(false, Ordering::Release);
+            return;
+        };
+        let weak = Arc::downgrade(&self.cached);
+        handle.spawn(async move {
+            let sampler = Arc::new(Mutex::new(
+                tokio::task::spawn_blocking(Sampler::new).await.ok(),
+            ));
+            loop {
+                tokio::time::sleep(SAMPLE_INTERVAL).await;
+                let Some(cached) = weak.upgrade() else {
+                    break;
+                };
+                let s = sampler.clone();
+                let next = tokio::task::spawn_blocking(move || {
+                    let mut guard = lock(&s);
+                    guard.as_mut().map(Sampler::snapshot)
+                })
+                .await
+                .ok()
+                .flatten();
+                if let Some(value) = next
+                    && let Ok(mut guard) = cached.write()
+                {
+                    *guard = Some(value);
+                }
+            }
+        });
+    }
+
     pub async fn metrics(&self) -> Value {
-        tokio::task::spawn_blocking(system_metrics)
+        self.ensure_sampler();
+        if let Ok(guard) = self.cached.read()
+            && let Some(value) = &*guard
+        {
+            return value.clone();
+        }
+        let value = tokio::task::spawn_blocking(system_metrics)
             .await
-            .unwrap_or_else(|_| json!({}))
+            .unwrap_or_else(|_| json!({}));
+        if let Ok(mut guard) = self.cached.write() {
+            *guard = Some(value.clone());
+        }
+        value
     }
 
     pub async fn stats(&self) -> Value {
@@ -75,37 +186,8 @@ impl Telemetry {
 }
 
 fn system_metrics() -> Value {
-    let (Ok(mut system), Ok(disks), Ok(networks)) = (
-        System::new(),
-        Disks::new_with_refreshed_list(),
-        Networks::new_with_refreshed_list(),
-    ) else {
-        return json!({});
-    };
-    system.refresh_cpu_usage();
-    std::thread::sleep(Duration::from_millis(250));
-    system.refresh_cpu_usage();
-    system.refresh_memory();
-    let root = disks
-        .iter()
-        .find(|disk| disk.mount_point() == Path::new("/"));
-    let total_memory = system.total_memory();
-    json!({
-        "cpu_percent": round1(f64::from(system.global_cpu_usage())),
-        "memory_percent": if total_memory > 0 {
-            round1(system.used_memory() as f64 / total_memory as f64 * 100.0)
-        } else {
-            0.0
-        },
-        "disk_usage": root.map_or(0.0, |disk| {
-            if disk.total_space() > 0 {
-                round1((disk.total_space() - disk.available_space()) as f64 / disk.total_space() as f64 * 100.0)
-            } else {
-                0.0
-            }
-        }),
-        "network_io": network_io(&networks),
-    })
+    let mut sampler = Sampler::new();
+    sampler.snapshot()
 }
 
 fn round1(value: f64) -> f64 {
@@ -200,5 +282,22 @@ mod tests {
         let value = system_metrics();
         assert!(value["cpu_percent"].is_number());
         assert!(value["memory_percent"].is_number());
+    }
+
+    #[tokio::test]
+    async fn metrics_calls_do_not_sleep_per_request() {
+        let telemetry = Telemetry::default();
+        let _ = telemetry.metrics().await;
+        let started = Instant::now();
+        for _ in 0..10 {
+            let value = telemetry.metrics().await;
+            assert!(value["cpu_percent"].is_number());
+            assert!(value["memory_percent"].is_number());
+        }
+        assert!(
+            started.elapsed() < Duration::from_millis(100),
+            "10 cached metrics calls took {:?}",
+            started.elapsed()
+        );
     }
 }

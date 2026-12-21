@@ -60,7 +60,7 @@ What matches Python, and what does not, is in [MIGRATION.md](MIGRATION.md).
 
 ## Installation
 
-Rust stable is required (edition 2024, rustc 1.85 or newer).
+Rust stable is required (edition 2024, rustc 1.95 or newer; required by `sysinfo` 0.40).
 
 ```bash
 git clone https://github.com/liusc45/hexstrike-ai-rs
@@ -102,6 +102,12 @@ The client is still Python. Point it at the server:
 
 ```bash
 uv run python hexstrike_mcp.py --server http://127.0.0.1:8888 --lazy
+```
+
+When the server requires a Bearer token, pass `--token` or set `HEXSTRIKE_TOKEN` (or `HEXSTRIKE_API_TOKEN`). Precedence is `--token` > `HEXSTRIKE_TOKEN` > `HEXSTRIKE_API_TOKEN`. When configured, the client sends `Authorization: Bearer <token>` on every HTTP request, including `/health`, and never logs the token.
+
+```bash
+HEXSTRIKE_TOKEN=your-secret uv run python hexstrike_mcp.py --server http://127.0.0.1:8888
 ```
 
 `--lazy` starts the MCP process without waiting on `/health`, so a slow machine does not kill the stdio handshake. `--health-timeout` defaults to 15 seconds. Without `--lazy` the client probes `/health` twice, one second apart, and does not follow redirects.

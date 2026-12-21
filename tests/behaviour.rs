@@ -67,31 +67,23 @@ async fn recovery_metadata_matches_on_success_and_failure() {
 }
 
 #[tokio::test]
-async fn shell_flagged_routes_run_through_sh_and_others_never_do() {
+async fn tool_routes_never_fall_back_to_sh_even_when_flagged_shell() {
     let app = test_app();
-    let (status, value) = call(app.clone(), "POST", "/api/tools/piped", Some(json!({}))).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(value["stdout"], "argc=0\n", "{value}");
-
-    let (status, value) = call(
-        app.clone(),
-        "POST",
-        "/api/tools/piped-strict",
-        Some(json!({})),
-    )
-    .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(value["success"], false);
-    assert!(
-        value["error"]
-            .as_str()
-            .unwrap()
-            .contains("Shell syntax '|'"),
-        "{value}"
-    );
+    for route in ["/api/tools/piped", "/api/tools/piped-strict"] {
+        let (status, value) = call(app.clone(), "POST", route, Some(json!({}))).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{route}");
+        assert_eq!(value["success"], false, "{route}");
+        assert!(
+            value["error"]
+                .as_str()
+                .unwrap()
+                .contains("Shell syntax '|'"),
+            "{route}: {value}"
+        );
+    }
     let (_, telemetry) = call(app, "GET", "/api/telemetry", None).await;
     assert_eq!(
-        telemetry["commands_executed"], 1,
+        telemetry["commands_executed"], 0,
         "a rejected request executed something"
     );
 }

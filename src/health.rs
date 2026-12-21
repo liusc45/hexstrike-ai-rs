@@ -182,10 +182,15 @@ fn find_on_path(app: &App, name: &str) -> Option<PathBuf> {
 }
 
 fn httpx_python_script(path: &Path) -> bool {
-    let Ok(bytes) = fs::read(path) else {
+    use std::io::Read;
+    let Ok(mut file) = fs::File::open(path) else {
         return false;
     };
-    let Some(first) = bytes.split(|&b| b == b'\n').next() else {
+    let mut header = [0u8; 256];
+    let Ok(read) = file.read(&mut header) else {
+        return false;
+    };
+    let Some(first) = header[..read].split(|&b| b == b'\n').next() else {
         return false;
     };
     let Ok(line) = std::str::from_utf8(first) else {

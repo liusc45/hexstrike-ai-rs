@@ -703,3 +703,175 @@ async fn every_manual_route_is_either_in_process_or_answers_501() {
     assert_eq!(manual, 15);
     assert_eq!(hexstrike::tools::IN_PROCESS.len(), 3);
 }
+
+#[tokio::test]
+async fn process_and_error_routes_enforce_http_methods_with_allow_header() {
+    use axum::body::Body;
+    use axum::http::{Request, header};
+    use hexstrike::routes::router;
+    use tower::ServiceExt;
+
+    let app = test_app();
+    for (method, path, expected_allow) in [
+        ("GET", "/api/process/clear-cache", "POST"),
+        ("POST", "/api/process/pool-stats", "GET"),
+        ("POST", "/api/process/cache-stats", "GET"),
+        ("POST", "/api/process/resource-usage", "GET"),
+        ("POST", "/api/process/performance-dashboard", "GET"),
+        ("POST", "/api/process/health-check", "GET"),
+        ("GET", "/api/process/auto-scaling", "POST"),
+        ("GET", "/api/process/scale-pool", "POST"),
+        ("GET", "/api/process/terminate-gracefully/1", "POST"),
+        ("GET", "/api/process/execute-async", "POST"),
+        ("POST", "/api/process/get-task-result/abc", "GET"),
+        ("POST", "/api/error-handling/statistics", "GET"),
+        ("POST", "/api/error-handling/fallback-chains", "GET"),
+        ("POST", "/api/error-handling/alternative-tools", "GET"),
+        ("GET", "/api/error-handling/classify-error", "POST"),
+        ("GET", "/api/error-handling/test-recovery", "POST"),
+        ("GET", "/api/error-handling/execute-with-recovery", "POST"),
+        ("GET", "/api/error-handling/parameter-adjustments", "POST"),
+    ] {
+        let req = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("content-type", "application/json")
+            .body(Body::empty())
+            .unwrap();
+        let res = router(app.clone()).oneshot(req).await.unwrap();
+        assert_eq!(
+            res.status(),
+            StatusCode::METHOD_NOT_ALLOWED,
+            "{method} {path}"
+        );
+        assert_eq!(
+            res.headers()
+                .get(header::ALLOW)
+                .and_then(|v| v.to_str().ok()),
+            Some(expected_allow),
+            "{method} {path}"
+        );
+    }
+    // Unknown subroute stays 404
+    let (status, _) = call(app, "GET", "/api/process/terminate-gracefully/abc", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn json_routes_limit_body_to_2mib_while_files_route_allows_larger_uploads() {
+    use axum::body::Body;
+    use axum::http::Request;
+    use hexstrike::routes::router;
+    use tower::ServiceExt;
+
+    let app = test_app();
+    let pad = "a".repeat(2 * 1024 * 1024 + 1024);
+    let oversized_json = format!(r#"{{"target":"{pad}"}}"#);
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/tools/fake")
+        .header("content-type", "application/json")
+        .body(Body::from(oversized_json))
+        .unwrap();
+    let res = router(app.clone()).oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+    let big_content = "b".repeat(3 * 1024 * 1024);
+    let big_file_body = json!({"filename": "large.txt", "content": big_content}).to_string();
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/files/create")
+        .header("content-type", "application/json")
+        .body(Body::from(big_file_body))
+        .unwrap();
+    let res = router(app).oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn failures_record_into_error_statistics_and_pool_counters() {
+    let app = test_app();
+    let (status, _) = call(app.clone(), "POST", "/api/tools/missing", Some(json!({}))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, stats) = call(app.clone(), "GET", "/api/error-handling/statistics", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(stats["statistics"]["total_errors"], 1);
+    assert_eq!(
+        stats["statistics"]["error_counts_by_type"]["tool_not_found"],
+        1
+    );
+    assert_eq!(
+        stats["statistics"]["error_counts_by_tool"]["hexstrike-missing"],
+        1
+    );
+
+    let (status, pool) = call(app, "GET", "/api/process/pool-stats", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        pool["stats"]["process_pool"]["performance_metrics"]["tasks_failed"],
+        1
+    );
+    assert_eq!(pool["stats"]["performance_dashboard"]["executions"], 1);
+}
+
+#[tokio::test]
+async fn recovery_retries_transient_errors_and_succeeds() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("hexstrike-flaky-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let marker = dir.join("attempted");
+    let script = format!(
+        "#!/bin/sh\nif [ ! -f '{m}' ]; then\n  touch '{m}'\n  echo 'connection refused' >&2\n  exit 1\nfi\necho 'recovered'\n",
+        m = marker.display()
+    );
+    let bin = dir.join("flaky");
+    std::fs::write(&bin, script).unwrap();
+    std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let tools = r#"[{"route":"flaky","method":"POST","tool":"flaky","manual":false,"manual_reason":"","shell":false,
+        "params":{},
+        "pre":[{"op":"bset","target":"command","text":["flaky"]}],
+        "exec":{"op":"exec","kind":"recovery","tool":"flaky","cache":[],"cmd":"command"},"post":[]}]"#;
+    let config = Config {
+        files_dir: dir.clone(),
+        search_path: Some(vec![
+            dir.clone(),
+            std::path::PathBuf::from("/usr/bin"),
+            std::path::PathBuf::from("/bin"),
+        ]),
+        ..Config::default()
+    };
+    let app = Arc::new(hexstrike::App::with_tools(config, tools));
+    let (status, val) = call(app.clone(), "POST", "/api/tools/flaky", Some(json!({}))).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(val["success"], true);
+    assert_eq!(val["stdout"], "recovered\n");
+    assert_eq!(val["recovery_info"]["attempts_made"], 2);
+    assert_eq!(val["recovery_info"]["recovery_applied"], true);
+    assert_eq!(
+        val["recovery_info"]["recovery_history"][0]["recovery_action"],
+        "retry_with_backoff"
+    );
+
+    let (_, stats) = call(app, "GET", "/api/error-handling/statistics", None).await;
+    assert_eq!(stats["statistics"]["total_errors"], 1);
+    assert_eq!(
+        stats["statistics"]["error_counts_by_type"]["network_unreachable"],
+        1
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn health_endpoint_is_fast_after_warmup() {
+    let app = test_app();
+    let _ = call(app.clone(), "GET", "/health", None).await;
+    let started = std::time::Instant::now();
+    let (status, _) = call(app, "GET", "/health", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        started.elapsed() < Duration::from_millis(100),
+        "/health took {:?}",
+        started.elapsed()
+    );
+}

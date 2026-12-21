@@ -104,14 +104,31 @@ mod tests {
             zoned.strftime("%Y-%m-%dT%H:%M:%S%.6f").to_string()
         );
         assert_eq!(rendered.len(), 26);
+        assert_eq!(rendered.as_bytes()[10], b'T');
         assert!(rendered.ends_with(".123456"), "{rendered}");
-        assert_ne!(
-            rendered,
-            jiff::Timestamp::try_from(time)
-                .unwrap()
-                .strftime("%Y-%m-%dT%H:%M:%S%.6f")
-                .to_string(),
-            "system time zone is UTC, so this test cannot tell local from UTC"
-        );
+        let utc = jiff::Timestamp::try_from(time)
+            .unwrap()
+            .strftime("%Y-%m-%dT%H:%M:%S%.6f")
+            .to_string();
+        if zoned.offset() == jiff::tz::Offset::UTC {
+            assert_eq!(rendered, utc);
+        } else {
+            assert_ne!(rendered, utc);
+        }
+    }
+
+    #[test]
+    fn zoned_format_applies_offset_independently_of_host_tz() {
+        let time = SystemTime::UNIX_EPOCH + Duration::from_micros(1_700_000_000_123_456);
+        let stamp = jiff::Timestamp::try_from(time).unwrap();
+        let tz = jiff::tz::TimeZone::fixed(jiff::tz::offset(2));
+        let shifted = stamp
+            .to_zoned_datetime(tz)
+            .strftime("%Y-%m-%dT%H:%M:%S%.6f")
+            .to_string();
+        let utc = stamp.strftime("%Y-%m-%dT%H:%M:%S%.6f").to_string();
+        assert_ne!(shifted, utc);
+        assert_eq!(shifted.len(), 26);
+        assert!(shifted.ends_with(".123456"), "{shifted}");
     }
 }
